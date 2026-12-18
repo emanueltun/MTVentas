@@ -1,0 +1,217 @@
+import Fastify, { type FastifyInstance } from 'fastify';
+import cors from '@fastify/cors';
+import {
+  serializerCompiler,
+  validatorCompiler,
+  type ZodTypeProvider,
+} from 'fastify-type-provider-zod';
+import type Database from 'better-sqlite3';
+import crypto from 'node:crypto';
+import {
+  CompleteSetupRequestSchema,
+  type AppMode,
+} from '@mtventas/shared';
+import { hashPin, hashToken } from './lib/crypto.js';
+
+export interface ServerOptions {
+  db: Database.Database;
+  mode: AppMode;
+  version: string;
+  localToken?: string;
+}
+
+function getSetting<T>(db: Database.Database, key: string, fallback: T): T {
+  const row = db.prepare('SELECT value_json FROM settings WHERE key = ?').get(key) as
+    | { value_json: string }
+    | undefined;
+  if (!row) return fallback;
+  try {
+    return JSON.parse(row.value_json) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function setSetting(db: Database.Database, key: string, value: unknown, now: string): void {
+  db.prepare(
+    `INSERT INTO settings (key, value_json, updated_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+  ).run(key, JSON.stringify(value), now);
+}
+
+export async function createServer(options: ServerOptions): Promise<FastifyInstance> {
+  const { db, mode, version, localToken } = options;
+
+  const app = Fastify({
+    logger: false,
+  }).withTypeProvider<ZodTypeProvider>();
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+
+  await app.register(cors, {
+    origin: mode === 'monocaja' ? [/^http:\/\/127\.0\.0\.1/, /^http:\/\/localhost/, 'null'] : true,
+  });
+
+  app.setErrorHandler((err, _req, reply) => {
+    const anyErr = err as { statusCode?: number; validation?: unknown; code?: string; message?: string };
+    if (anyErr.validation) {
+      return reply.status(400).send({
+        error: 'VALIDATION_ERROR',
+        message: 'Datos inválidos',
+        details: anyErr.validation,
+      });
+    }
+    const status = anyErr.statusCode ?? 500;
+    return reply.status(status).send({
+      error: anyErr.code ?? 'INTERNAL_ERROR',
+      message: status >= 500 ? 'Error interno del servidor' : (anyErr.message ?? 'Error'),
+    });
+  });
+
+  // Auth readiness hook for multicaja server mode
+  app.addHook('preHandler', async (req, reply) => {
+    const publicPaths = ['/api/health', '/api/setup/status', '/api/setup/complete', '/api/pairing/claim'];
+    const path = req.url.split('?')[0] ?? req.url;
+    if (publicPaths.includes(path)) return;
+
+    const authHeader = req.headers.authorization;
+    const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+
+    if (mode === 'monocaja') {
+      // If a localToken is configured, require it when provided or strictly match
+      if (localToken && token !== localToken) {
+        return reply.status(401).send({
+          error: 'UNAUTHORIZED',
+          message: 'Token local inválido',
+        });
+      }
+      return;
+    }
+
+    if (!token) {
+      return reply.status(401).send({
+        error: 'UNAUTHORIZED',
+        message: 'Se requiere autenticación de terminal',
+      });
+    }
+    const hashed = hashToken(token);
+    const terminal = db
+      .prepare('SELECT id, revoked_at FROM terminals WHERE token_hash = ?')
+      .get(hashed) as { id: string; revoked_at: string | null } | undefined;
+
+    if (!terminal || terminal.revoked_at !== null) {
+      return reply.status(401).send({
+        error: 'TERMINAL_REVOKED',
+        message: 'Esta caja no está autorizada o fue revocada',
+      });
+    }
+    db.prepare('UPDATE terminals SET last_seen_at = ? WHERE id = ?').run(
+      new Date().toISOString(),
+      terminal.id,
+    );
+  });
+
+  app.get('/api/health', async () => {
+    const setupCompleted = getSetting<boolean>(db, 'setup.completed', false);
+    const terminal = db
+      .prepare('SELECT code FROM terminals ORDER BY created_at ASC LIMIT 1')
+      .get() as { code: string } | undefined;
+
+    return {
+      ok: true,
+      app: 'mostrador' as const,
+      version,
+      mode,
+      terminalCode: terminal?.code ?? null,
+      setupCompleted,
+      timestamp: new Date().toISOString(),
+    };
+  });
+
+  app.get('/api/setup/status', async () => {
+    const setupCompleted = getSetting<boolean>(db, 'setup.completed', false);
+    const storeName = getSetting<string>(db, 'store.name', '');
+    const terminal = db
+      .prepare('SELECT code, name FROM terminals ORDER BY created_at ASC LIMIT 1')
+      .get() as { code: string; name: string } | undefined;
+
+    return {
+      setupCompleted,
+      mode,
+      storeName,
+      terminalCode: terminal?.code ?? 'C1',
+      terminalName: terminal?.name ?? 'Caja Principal',
+    };
+  });
+
+  app.post(
+    '/api/setup/complete',
+    {
+      schema: {
+        body: CompleteSetupRequestSchema,
+      },
+    },
+    async (req, reply) => {
+      const alreadyDone = getSetting<boolean>(db, 'setup.completed', false);
+      if (alreadyDone) {
+        return reply.status(409).send({
+          error: 'SETUP_ALREADY_COMPLETED',
+          message: 'La configuración inicial ya fue completada',
+        });
+      }
+
+      const { mode: selectedMode, storeName, terminalName, adminName, adminPin } = req.body;
+      const now = new Date().toISOString();
+      const terminalId = crypto.randomUUID();
+      const adminId = crypto.randomUUID();
+      const pinHash = hashPin(adminPin);
+
+      const tx = db.transaction(() => {
+        db.prepare(
+          `INSERT INTO terminals (id, code, name, mode, token_hash, created_at)
+           VALUES (?, 'C1', ?, ?, NULL, ?)`,
+        ).run(terminalId, terminalName, selectedMode, now);
+
+        db.prepare('INSERT INTO folio_counters (terminal_id, last_number) VALUES (?, 0)').run(
+          terminalId,
+        );
+
+        db.prepare(
+          `INSERT INTO users (id, name, pin_hash, role, active, created_at, updated_at)
+           VALUES (?, ?, ?, 'admin', 1, ?, ?)`,
+        ).run(adminId, adminName, pinHash, now, now);
+
+        setSetting(db, 'setup.completed', true, now);
+        setSetting(db, 'store.name', storeName, now);
+        setSetting(db, 'app.mode', selectedMode, now);
+        setSetting(db, 'inventory.allow_negative_stock', false, now);
+
+        db.prepare(
+          `INSERT INTO audit_log (id, action, entity_type, entity_id, user_id, terminal_id, payload_json, created_at)
+           VALUES (?, 'setup.completed', 'system', ?, ?, ?, ?, ?)`,
+        ).run(
+          crypto.randomUUID(),
+          terminalId,
+          adminId,
+          terminalId,
+          JSON.stringify({ mode: selectedMode, storeName, terminalName }),
+          now,
+        );
+      });
+
+      tx.immediate();
+
+      return {
+        setupCompleted: true,
+        mode: selectedMode,
+        storeName,
+        terminalCode: 'C1',
+        terminalName,
+      };
+    },
+  );
+
+  return app;
+}

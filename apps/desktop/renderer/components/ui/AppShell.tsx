@@ -1,0 +1,149 @@
+import type { ReactNode } from 'react';
+import {
+  BarChart3,
+  Clock,
+  Keyboard,
+  Package,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  ShoppingCart,
+  Store,
+  User,
+  Users,
+  Wallet,
+  Warehouse,
+} from 'lucide-react';
+import { useAppStore, type NavRoute } from '../../stores/app-store';
+import { Badge } from './Badge';
+
+const NAV_ITEMS: Array<{ id: NavRoute; label: string; icon: typeof ShoppingCart }> = [
+  { id: 'venta', label: 'Venta', icon: ShoppingCart },
+  { id: 'clientes', label: 'Clientes', icon: Users },
+  { id: 'productos', label: 'Productos', icon: Package },
+  { id: 'inventario', label: 'Inventario', icon: Warehouse },
+  { id: 'caja', label: 'Caja', icon: Wallet },
+  { id: 'reportes', label: 'Reportes', icon: BarChart3 },
+  { id: 'configuracion', label: 'Configuración', icon: Settings },
+];
+
+export function AppShell({
+  children,
+  footer,
+}: {
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  const { activeRoute, setActiveRoute, sidebarCollapsed, toggleSidebar, storeName, terminalCode } =
+    useAppStore();
+
+  const nowFormatted = new Intl.DateTimeFormat('es-MX', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date());
+
+  return (
+    <div className="h-screen w-screen flex bg-surface overflow-hidden">
+      {/* Collapsible Left Sidebar (72px collapsed / 216px expanded) */}
+      <aside
+        className={`${sidebarCollapsed ? 'w-[72px]' : 'w-[216px]'} shrink-0 h-full bg-surface-container-lowest border-r border-outline-variant flex flex-col justify-between p-gutter-sm transition-[width] duration-state-change`}
+      >
+        <div className="flex flex-col gap-gutter-md">
+          <div className="flex items-center justify-between px-1.5 py-2">
+            <div className="flex items-center gap-gutter-sm overflow-hidden">
+              <div className="w-9 h-9 rounded bg-primary text-on-primary flex items-center justify-center shrink-0">
+                <Store className="w-5 h-5" aria-hidden="true" />
+              </div>
+              {!sidebarCollapsed && (
+                <span className="font-headline text-title-md text-on-surface whitespace-nowrap">
+                  Mostrador
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label={sidebarCollapsed ? 'Expandir menú' : 'Contraer menú'}
+              className="w-8 h-8 rounded-sm text-on-surface-variant hover:bg-surface-container-low flex items-center justify-center shrink-0"
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="w-5 h-5" aria-hidden="true" />
+              ) : (
+                <PanelLeftClose className="w-5 h-5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+
+          <nav aria-label="Navegación principal" className="flex flex-col gap-gutter-xs">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeRoute === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveRoute(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  title={sidebarCollapsed ? item.label : undefined}
+                  className={`flex items-center ${sidebarCollapsed ? 'justify-center' : ''} gap-gutter-sm min-h-[44px] px-3 py-2 rounded transition-colors duration-state-change ${
+                    isActive
+                      ? 'bg-primary text-on-primary'
+                      : 'text-on-surface-variant hover:bg-surface-container-low'
+                  }`}
+                >
+                  <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  {!sidebarCollapsed && (
+                    <span className="font-label text-label-lg whitespace-nowrap">{item.label}</span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div
+          className={`px-2 py-2 border-t border-outline-variant flex items-center ${sidebarCollapsed ? 'justify-center' : ''} gap-gutter-sm text-on-surface-variant`}
+        >
+          <Keyboard className="w-5 h-5 shrink-0" aria-hidden="true" />
+          {!sidebarCollapsed && (
+            <span className="font-label text-label-sm whitespace-nowrap">Modo teclado</span>
+          )}
+        </div>
+      </aside>
+
+      {/* Main Column */}
+      <div className="flex-1 flex flex-col min-w-0 h-full">
+        {/* 56px Top Status Bar */}
+        <header className="h-14 shrink-0 bg-surface-container-lowest border-b border-outline-variant px-gutter-lg flex items-center justify-between gap-gutter-md">
+          <div className="flex items-center gap-gutter-sm min-w-0">
+            <span className="font-headline text-title-md text-on-surface truncate">
+              Mostrador — {storeName}
+            </span>
+            <Badge variant="neutral">Caja {terminalCode}</Badge>
+          </div>
+          <div className="flex items-center gap-gutter-lg shrink-0 text-on-surface-variant">
+            <div className="flex items-center gap-gutter-xs">
+              <User className="w-5 h-5" aria-hidden="true" />
+              <span className="font-body text-body-md">Administrador</span>
+            </div>
+            <div className="flex items-center gap-gutter-xs tabular-nums">
+              <Clock className="w-5 h-5" aria-hidden="true" />
+              <span className="font-body text-body-md">{nowFormatted}</span>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 overflow-auto p-gutter-md">{children}</main>
+
+        {footer && (
+          <footer className="h-11 shrink-0 bg-surface-container-lowest border-t border-outline-variant px-gutter-lg flex items-center justify-between text-on-surface-variant font-label text-label-sm">
+            {footer}
+          </footer>
+        )}
+      </div>
+    </div>
+  );
+}

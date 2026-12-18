@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-electron/
+release/
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
+.env
+.env.local
+coverage/
+playwright-report/
+test-results/
