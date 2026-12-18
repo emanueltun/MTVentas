@@ -1,10 +1,17 @@
 import type {
   ApiErrorBody,
+  CashMovement,
   Category,
   CategoryCreate,
   CategoryUpdate,
+  CashSession,
   CompleteSetupRequest,
+  CreateSaleRequest,
+  Customer,
+  CustomerCreate,
   HealthResponse,
+  HeldSale,
+  HeldSaleCreate,
   ImportBatch,
   ImportExecuteRequest,
   ImportParseRequest,
@@ -18,17 +25,23 @@ import type {
   ProductListQuery,
   ProductListResponse,
   ProductUpdate,
+  SaleResponse,
   SetupStatus,
 } from './schemas/index.js';
 import {
+  CashMovementSchema,
+  CashSessionSchema,
   CategorySchema,
+  CustomerSchema,
   HealthResponseSchema,
+  HeldSaleSchema,
   ImportBatchSchema,
   ImportParseResponseSchema,
   ImportPresetSchema,
   ImportPreviewResponseSchema,
   ProductListResponseSchema,
   ProductSchema,
+  SaleResponseSchema,
   SetupStatusSchema,
 } from './schemas/index.js';
 import { z } from 'zod';
@@ -294,5 +307,81 @@ export class MostradorApiClient {
 
   deleteImportPreset(id: string): Promise<{ ok: boolean }> {
     return this.request(`/api/imports/presets/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  // ── Cash Sessions & Movements ───────────────────────────────────────────────
+  getCurrentCashSession(): Promise<CashSession | null> {
+    return this.request('/api/cash-sessions/current', { method: 'GET' }, (d) =>
+      d === null ? null : CashSessionSchema.parse(d),
+    );
+  }
+
+  openCashSession(payload: {
+    openingFloatCents: number;
+    notes?: string | null;
+  }): Promise<CashSession> {
+    return this.request(
+      '/api/cash-sessions/open',
+      { method: 'POST', body: JSON.stringify(payload) },
+      (d) => CashSessionSchema.parse(d),
+    );
+  }
+
+  createCashMovement(payload: {
+    cashSessionId: string;
+    type: 'ingreso' | 'retiro';
+    amountCents: number;
+    reason: string;
+  }): Promise<CashMovement> {
+    return this.request(
+      '/api/cash-movements',
+      { method: 'POST', body: JSON.stringify(payload) },
+      (d) => CashMovementSchema.parse(d),
+    );
+  }
+
+  // ── Customers (minimal for Cobro-Fiado) ─────────────────────────────────────
+  listCustomers(search?: string): Promise<Customer[]> {
+    const qs = search ? `?search=${encodeURIComponent(search)}` : '';
+    return this.request(`/api/customers${qs}`, { method: 'GET' }, (d) =>
+      z.array(CustomerSchema).parse(d),
+    );
+  }
+
+  createCustomer(payload: CustomerCreate): Promise<Customer> {
+    return this.request('/api/customers', { method: 'POST', body: JSON.stringify(payload) }, (d) =>
+      CustomerSchema.parse(d),
+    );
+  }
+
+  // ── Sales & Held Sales ──────────────────────────────────────────────────────
+  createSale(payload: CreateSaleRequest): Promise<SaleResponse> {
+    return this.request('/api/sales', { method: 'POST', body: JSON.stringify(payload) }, (d) =>
+      SaleResponseSchema.parse(d),
+    );
+  }
+
+  cancelSale(id: string, reason: string): Promise<SaleResponse> {
+    return this.request(
+      `/api/sales/${encodeURIComponent(id)}/cancel`,
+      { method: 'POST', body: JSON.stringify({ reason }) },
+      (d) => SaleResponseSchema.parse(d),
+    );
+  }
+
+  listHeldSales(): Promise<HeldSale[]> {
+    return this.request('/api/held-sales', { method: 'GET' }, (d) =>
+      z.array(HeldSaleSchema).parse(d),
+    );
+  }
+
+  createHeldSale(payload: HeldSaleCreate): Promise<HeldSale> {
+    return this.request('/api/held-sales', { method: 'POST', body: JSON.stringify(payload) }, (d) =>
+      HeldSaleSchema.parse(d),
+    );
+  }
+
+  deleteHeldSale(id: string): Promise<{ ok: boolean }> {
+    return this.request(`/api/held-sales/${encodeURIComponent(id)}`, { method: 'DELETE' });
   }
 }

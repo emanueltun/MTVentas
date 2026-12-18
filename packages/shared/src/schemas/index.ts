@@ -222,6 +222,131 @@ export const CreateSaleRequestSchema = z.object({
 });
 export type CreateSaleRequest = z.infer<typeof CreateSaleRequestSchema>;
 
+export const SaleItemResponseSchema = z.object({
+  id: z.string().uuid(),
+  productId: z.string().uuid().nullable(),
+  barcode: z.string(),
+  name: z.string(),
+  unit: ProductUnitSchema,
+  quantityMilli: z.number().int(),
+  unitPriceCents: z.number().int(),
+  unitCostCents: z.number().int(),
+  discountCents: z.number().int(),
+  lineTotalCents: z.number().int(),
+});
+
+export const SalePaymentResponseSchema = z.object({
+  id: z.string().uuid(),
+  method: PaymentMethodSchema,
+  amountCents: z.number().int(),
+  receivedCents: z.number().int(),
+  changeCents: z.number().int(),
+  reference: z.string().nullable(),
+});
+
+export const SaleResponseSchema = z.object({
+  id: z.string().uuid(),
+  folio: z.string(),
+  terminalId: z.string().uuid(),
+  cashSessionId: z.string().uuid(),
+  userId: z.string().uuid(),
+  customerId: z.string().uuid().nullable(),
+  customerName: z.string().nullable().optional(),
+  status: SaleStatusSchema,
+  subtotalCents: z.number().int(),
+  discountCents: z.number().int(),
+  totalCents: z.number().int(),
+  createdAt: z.string(),
+  items: z.array(SaleItemResponseSchema),
+  payment: SalePaymentResponseSchema,
+  idempotentReplay: z.boolean().optional(),
+});
+export type SaleResponse = z.infer<typeof SaleResponseSchema>;
+
+export const CancelSaleRequestSchema = z.object({
+  reason: z.string().trim().min(1, 'El motivo es obligatorio').max(200),
+});
+
+// ─── Held Sales ───────────────────────────────────────────────────────────────
+
+export const HeldSaleItemSchema = z.object({
+  productId: z.string().uuid().nullable(),
+  barcode: z.string(),
+  name: z.string(),
+  unit: ProductUnitSchema,
+  quantityMilli: z.number().int().positive(),
+  unitPriceCents: z.number().int().nonnegative(),
+  stockMilli: z.number().int().nullable(),
+  discountCents: z.number().int().nonnegative().default(0),
+});
+export type HeldSaleItem = z.infer<typeof HeldSaleItemSchema>;
+
+export const HeldSaleSchema = z.object({
+  id: z.string().uuid(),
+  label: z.string(),
+  customerId: z.string().uuid().nullable(),
+  items: z.array(HeldSaleItemSchema),
+  discountCents: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type HeldSale = z.infer<typeof HeldSaleSchema>;
+
+export const HeldSaleCreateSchema = z.object({
+  label: z.string().trim().min(1).max(60),
+  customerId: z.string().uuid().nullable().optional(),
+  items: z.array(HeldSaleItemSchema).min(1),
+  discountCents: z.number().int().nonnegative().default(0),
+});
+export type HeldSaleCreate = z.infer<typeof HeldSaleCreateSchema>;
+
+// ─── Cash Session & Movements ─────────────────────────────────────────────────
+
+export const CashSessionSchema = z.object({
+  id: z.string().uuid(),
+  terminalId: z.string().uuid(),
+  terminalCode: z.string(),
+  userId: z.string().uuid(),
+  userName: z.string(),
+  openedAt: z.string(),
+  closedAt: z.string().nullable(),
+  openingFloatCents: z.number().int().nonnegative(),
+  notes: z.string().nullable(),
+});
+export type CashSession = z.infer<typeof CashSessionSchema>;
+
+export const OpenCashSessionRequestSchema = z.object({
+  openingFloatCents: z.number().int().nonnegative(),
+  notes: z.string().max(240).nullable().optional(),
+});
+
+export const CashMovementCreateSchema = z.object({
+  cashSessionId: z.string().uuid(),
+  type: CashMovementTypeSchema,
+  amountCents: z.number().int().positive('El monto debe ser mayor a cero'),
+  reason: z.string().trim().min(1, 'El motivo es obligatorio').max(200),
+});
+
+export const CashMovementSchema = z.object({
+  id: z.string().uuid(),
+  cashSessionId: z.string().uuid(),
+  type: CashMovementTypeSchema,
+  amountCents: z.number().int().positive(),
+  reason: z.string(),
+  createdAt: z.string(),
+});
+export type CashMovement = z.infer<typeof CashMovementSchema>;
+
+// ─── Customer Create (used by Cobro-Fiado quick-create) ──────────────────────
+
+export const CustomerCreateSchema = z.object({
+  name: z.string().trim().min(1, 'El nombre del cliente es obligatorio').max(120),
+  phone: z.string().trim().max(40).nullable().optional(),
+  address: z.string().trim().max(200).nullable().optional(),
+  creditLimitCents: z.number().int().nonnegative().default(0),
+});
+export type CustomerCreate = z.infer<typeof CustomerCreateSchema>;
+
 // ─── Data Import Wizard ───────────────────────────────────────────────────────
 
 export const ImportEntitySchema = z.enum(['productos', 'clientes', 'ventas']);

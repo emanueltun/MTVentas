@@ -15,6 +15,10 @@ import { hashPin, hashToken } from './lib/crypto.js';
 import { registerCategoryRoutes } from './modules/categories/routes.js';
 import { registerProductRoutes } from './modules/products/routes.js';
 import { registerImportRoutes } from './modules/imports/routes.js';
+import { registerCashSessionRoutes } from './modules/cash-sessions/routes.js';
+import { registerCustomerRoutes } from './modules/customers/routes.js';
+import { registerHeldSaleRoutes } from './modules/held-sales/routes.js';
+import { registerSaleRoutes } from './modules/sales/routes.js';
 
 export interface ServerOptions {
   db: Database.Database;
@@ -221,6 +225,10 @@ export async function createServer(options: ServerOptions): Promise<FastifyInsta
   registerCategoryRoutes(app, db);
   registerProductRoutes(app, db);
   registerImportRoutes(app, db, backupsDir);
+  registerCashSessionRoutes(app, db);
+  registerCustomerRoutes(app, db);
+  registerHeldSaleRoutes(app, db);
+  registerSaleRoutes(app, db);
 
   return app;
 }

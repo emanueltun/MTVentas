@@ -6,6 +6,7 @@ import { AppShell } from './components/ui/AppShell';
 import { Card } from './components/ui/Card';
 import { Badge } from './components/ui/Badge';
 import { SetupWizard } from './features/setup/SetupWizard';
+import { SalesPage } from './features/sales/SalesPage';
 import { ProductsPage } from './features/products/ProductsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 
@@ -97,18 +98,55 @@ export function App() {
   return (
     <AppShell
       footer={
-        <>
-          <span>
-            <strong className="text-on-surface">Fase 1</strong> Catálogo e Importación activos · Sin
-            llamadas externas
-          </span>
-          <span className="text-primary font-semibold">
-            Modo: {mode === 'monocaja' ? 'Una sola caja (127.0.0.1)' : mode}
-          </span>
-        </>
+        activeRoute === 'venta' ? (
+          <>
+            <div className="flex items-center gap-gutter-sm overflow-hidden whitespace-nowrap">
+              <span>
+                <strong className="text-on-surface">Enter</strong> Agregar
+              </span>
+              <span>
+                <strong className="text-on-surface">INS</strong> Varios
+              </span>
+              <span>
+                <strong className="text-on-surface">Ctrl+P</strong> Art. Común
+              </span>
+              <span>
+                <strong className="text-on-surface">F4</strong> Descuento
+              </span>
+              <span>
+                <strong className="text-on-surface">F5</strong> Pendientes
+              </span>
+              <span>
+                <strong className="text-on-surface">F6</strong> Esperar
+              </span>
+              <span>
+                <strong className="text-on-surface">F7/F8</strong> Ingreso/Retiro
+              </span>
+              <span>
+                <strong className="text-on-surface">F10</strong> Buscar
+              </span>
+              <span>
+                <strong className="text-on-surface">Esc</strong> Cancelar
+              </span>
+            </div>
+            <span className="text-primary font-semibold shrink-0">F12 Cobrar</span>
+          </>
+        ) : (
+          <>
+            <span>
+              <strong className="text-on-surface">Fase 2</strong> Ventas, Cobro y Fiado activos ·
+              Sin llamadas externas
+            </span>
+            <span className="text-primary font-semibold">
+              Modo: {mode === 'monocaja' ? 'Una sola caja (127.0.0.1)' : mode}
+            </span>
+          </>
+        )
       }
     >
-      {activeRoute === 'productos' ? (
+      {activeRoute === 'venta' ? (
+        <SalesPage />
+      ) : activeRoute === 'productos' ? (
         <ProductsPage />
       ) : activeRoute === 'configuracion' ? (
         <SettingsPage />
@@ -126,7 +164,8 @@ export function App() {
             </div>
             <p className="font-body text-body-md text-on-surface-variant">
               Este módulo se implementará en la siguiente fase. Ya puedes usar{' '}
-              <strong>Productos</strong> y <strong>Configuración → Importar datos</strong>.
+              <strong>Venta</strong>, <strong>Productos</strong> y{' '}
+              <strong>Configuración → Importar datos</strong>.
             </p>
           </Card>
         </div>
