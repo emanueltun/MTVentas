@@ -1,6 +1,8 @@
 {
   "name": "@mtventas/desktop",
   "version": "0.1.0",
+  "description": "Mostrador — Punto de venta de escritorio para tiendas en México",
+  "author": "MTVentas",
   "type": "module",
   "main": "./dist-electron/main.cjs",
   "scripts": {
@@ -11,7 +13,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "test": "vitest run",
     "rebuild:native": "electron-rebuild -f -w better-sqlite3",
-    "package:win": "electron-builder --win nsis msi --x64 --publish never",
+    "package:win": "electron-builder --win nsis --x64 --publish never",
     "package:win:msi": "electron-builder --win msi --x64 --publish never"
   },
   "dependencies": {
@@ -39,7 +41,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
     "concurrently": "^9.1.2",
-    "electron": "^33.3.1",
+    "electron": "33.4.11",
     "electron-builder": "^25.1.8",
     "esbuild": "^0.24.2",
     "postcss": "^8.4.49",

@@ -1,5 +1,6 @@
 appId: com.mtventas.mostrador
 productName: Mostrador
+electronVersion: '33.4.11'
 directories:
   output: release
 files:
