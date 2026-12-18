@@ -33,7 +33,7 @@ const METHOD_LABELS: Record<string, string> = {
   efectivo: 'Efectivo',
   tarjeta: 'Tarjeta',
   transferencia: 'Transferencia',
-  fiado: 'Fiado',
+  fiado: 'Crédito',
 };
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -224,7 +224,7 @@ export function ReportsPage() {
       <Card className="flex flex-col gap-gutter-sm">
         <div className="flex items-center justify-between">
           <h2 className="font-headline text-headline-md text-on-surface">
-            Clientes con saldo (Fiado)
+            Clientes con saldo (Crédito)
           </h2>
           <Badge variant={(data?.totalReceivableCents ?? 0) > 0 ? 'warning' : 'success'}>
             Por cobrar: {formatMoney(data?.totalReceivableCents ?? 0)}

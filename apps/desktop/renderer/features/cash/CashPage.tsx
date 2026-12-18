@@ -217,7 +217,7 @@ export function CashPage() {
           tone="primary"
         />
         <MetricCard
-          label="Ventas fiadas (no entra efectivo)"
+          label="Ventas a crédito (no entra efectivo)"
           sub={
             summary.nonCashAbonosCents > 0
               ? `Abonos no efectivo: ${formatMoney(summary.nonCashAbonosCents)}`

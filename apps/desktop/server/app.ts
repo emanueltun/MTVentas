@@ -21,6 +21,7 @@ import { registerHeldSaleRoutes } from './modules/held-sales/routes.js';
 import { registerInventoryRoutes } from './modules/inventory/routes.js';
 import { registerReportRoutes } from './modules/reports/routes.js';
 import { registerSaleRoutes } from './modules/sales/routes.js';
+import { registerSettingsRoutes } from './modules/settings/routes.js';
 
 export interface ServerOptions {
   db: Database.Database;
@@ -233,6 +234,7 @@ export async function createServer(options: ServerOptions): Promise<FastifyInsta
   registerInventoryRoutes(app, db);
   registerReportRoutes(app, db);
   registerSaleRoutes(app, db);
+  registerSettingsRoutes(app, db);
 
   return app;
 }

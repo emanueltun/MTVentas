@@ -7,6 +7,7 @@ import { Card } from './components/ui/Card';
 import { Badge } from './components/ui/Badge';
 import { SetupWizard } from './features/setup/SetupWizard';
 import { SalesPage } from './features/sales/SalesPage';
+import { CustomersPage } from './features/customers/CustomersPage';
 import { ProductsPage } from './features/products/ProductsPage';
 import { InventoryPage } from './features/inventory/InventoryPage';
 import { CashPage } from './features/cash/CashPage';
@@ -15,7 +16,7 @@ import { SettingsPage } from './features/settings/SettingsPage';
 
 const ROUTE_TITLES = {
   venta: 'Venta',
-  clientes: 'Clientes y Fiado',
+  clientes: 'Clientes y Crédito',
   productos: 'Productos',
   inventario: 'Inventario',
   caja: 'Corte de Caja',
@@ -137,8 +138,8 @@ export function App() {
         ) : (
           <>
             <span>
-              <strong className="text-on-surface">Fase 2</strong> Ventas, Cobro y Fiado activos ·
-              Sin llamadas externas
+              <strong className="text-on-surface">Fase 6</strong> Clientes, Crédito e Impresión
+              activos · Sin llamadas externas
             </span>
             <span className="text-primary font-semibold">
               Modo: {mode === 'monocaja' ? 'Una sola caja (127.0.0.1)' : mode}
@@ -149,6 +150,8 @@ export function App() {
     >
       {activeRoute === 'venta' ? (
         <SalesPage />
+      ) : activeRoute === 'clientes' ? (
+        <CustomersPage />
       ) : activeRoute === 'inventario' ? (
         <InventoryPage />
       ) : activeRoute === 'caja' ? (

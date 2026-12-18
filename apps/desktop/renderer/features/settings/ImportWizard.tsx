@@ -43,7 +43,7 @@ const ENTITY_FIELDS: Record<
     { key: 'phone', label: 'Teléfono' },
     { key: 'address', label: 'Dirección / Referencia' },
     { key: 'creditLimit', label: 'Límite de crédito' },
-    { key: 'balance', label: 'Saldo inicial (Fiado)' },
+    { key: 'balance', label: 'Saldo inicial (Crédito)' },
   ],
 };
 
@@ -253,7 +253,7 @@ export function ImportWizard() {
                   : 'border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low'
               }`}
             >
-              <p className="font-title text-title-md text-on-surface">Clientes (Fiado)</p>
+              <p className="font-title text-title-md text-on-surface">Clientes (Crédito)</p>
               <p className="font-body text-body-md text-on-surface-variant">
                 Nombre, teléfono, límite de crédito y saldo inicial (registra movimiento{' '}
                 <code>ajuste</code>).

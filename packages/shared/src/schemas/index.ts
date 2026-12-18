@@ -497,6 +497,46 @@ export const CustomerCreateSchema = z.object({
 });
 export type CustomerCreate = z.infer<typeof CustomerCreateSchema>;
 
+export const CustomerUpdateSchema = CustomerCreateSchema.partial();
+export type CustomerUpdate = z.infer<typeof CustomerUpdateSchema>;
+
+export const CustomerListQuerySchema = z.object({
+  search: z.string().optional(),
+  filter: z.enum(['all', 'with_balance', 'ok', 'exceeded']).optional(),
+});
+
+export const CustomerDetailResponseSchema = z.object({
+  customer: CustomerSchema,
+  movements: z.array(CustomerMovementSchema),
+});
+export type CustomerDetailResponse = z.infer<typeof CustomerDetailResponseSchema>;
+
+export const CustomerAbonoRequestSchema = z.object({
+  amountCents: z.number().int().positive('El abono debe ser mayor a cero'),
+  paymentMethod: AbonoMethodSchema,
+  cashSessionId: z.string().uuid().nullable().optional(),
+  note: z.string().trim().max(200).nullable().optional(),
+});
+export type CustomerAbonoRequest = z.infer<typeof CustomerAbonoRequestSchema>;
+
+export const CustomerAjusteRequestSchema = z.object({
+  amountCents: z.number().int().refine((v) => v !== 0, 'El ajuste no puede ser cero'),
+  note: z.string().trim().min(1, 'Describe el motivo del ajuste').max(200),
+  adminPin: z.string().regex(/^\d{4,6}$/, 'PIN de administrador inválido'),
+});
+export type CustomerAjusteRequest = z.infer<typeof CustomerAjusteRequestSchema>;
+
+export const StoreProfileSchema = z.object({
+  storeName: z.string().trim().min(1, 'El nombre es obligatorio').max(120),
+  address: z.string().trim().max(200).default(''),
+  phone: z.string().trim().max(40).default(''),
+  footerText: z.string().trim().max(200).default('¡Gracias por su compra!'),
+  paperWidth: z.enum(['58', '80']).default('80'),
+  autoPrint: z.boolean().default(true),
+  openDrawer: z.boolean().default(true),
+});
+export type StoreProfile = z.infer<typeof StoreProfileSchema>;
+
 // ─── Data Import Wizard ───────────────────────────────────────────────────────
 
 export const ImportEntitySchema = z.enum(['productos', 'clientes', 'ventas']);

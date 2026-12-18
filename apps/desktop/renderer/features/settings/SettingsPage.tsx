@@ -3,6 +3,7 @@ import { HardDrive, Network, Printer, Store, Upload, Users } from 'lucide-react'
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { ImportWizard } from './ImportWizard';
+import { StoreAndTicketSettings } from './StoreAndTicketSettings';
 
 type SettingsTab = 'importar' | 'tienda' | 'ticket' | 'cajas' | 'respaldos' | 'usuarios';
 
@@ -50,6 +51,8 @@ export function SettingsPage() {
 
       {tab === 'importar' ? (
         <ImportWizard />
+      ) : tab === 'tienda' || tab === 'ticket' ? (
+        <StoreAndTicketSettings />
       ) : (
         <Card className="max-w-2xl flex flex-col gap-gutter-sm">
           <div className="flex items-center justify-between">

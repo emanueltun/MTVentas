@@ -1,0 +1,125 @@
+import { formatMoney, formatQuantity, type ProductUnit, type StoreProfile } from '@mtventas/shared';
+
+export interface PrintableTicket {
+  folio: string;
+  createdAt: string;
+  cashierName?: string;
+  customerName?: string | null;
+  items: Array<{
+    name: string;
+    quantityMilli: number;
+    unit: ProductUnit;
+    unitPriceCents: number;
+    lineTotalCents: number;
+  }>;
+  subtotalCents: number;
+  discountCents: number;
+  totalCents: number;
+  paymentMethod: string;
+  receivedCents: number;
+  changeCents: number;
+}
+
+const ESC = 0x1b;
+const GS = 0x1d;
+
+function padRow(left: string, right: string, width: number): string {
+  const space = Math.max(1, width - left.length - right.length);
+  const clippedLeft =
+    left.length + right.length + 1 > width ? left.slice(0, Math.max(0, width - right.length - 1)) : left;
+  return `${clippedLeft}${' '.repeat(space)}${right}`;
+}
+
+function centerText(text: string, width: number): string {
+  const trimmed = text.slice(0, width);
+  const pad = Math.max(0, Math.floor((width - trimmed.length) / 2));
+  return `${' '.repeat(pad)}${trimmed}`;
+}
+
+/**
+ * Generates raw ESC/POS bytes for 58mm (32 cols) or 80mm (48 cols) thermal printers.
+ * Optionally appends the standard cash-drawer kick pulse (ESC p 0 25 250).
+ */
+export function buildEscPosTicket(
+  ticket: PrintableTicket,
+  profile: StoreProfile,
+  options?: { kickDrawer?: boolean },
+): Buffer {
+  const width = profile.paperWidth === '58' ? 32 : 48;
+  const sep = '-'.repeat(width);
+  const lines: string[] = [];
+
+  lines.push(centerText(profile.storeName, width));
+  if (profile.address) lines.push(centerText(profile.address, width));
+  if (profile.phone) lines.push(centerText(`Tel: ${profile.phone}`, width));
+  lines.push(sep);
+  lines.push(`Ticket: ${ticket.folio}`);
+  lines.push(`Fecha: ${ticket.createdAt}`);
+  if (ticket.cashierName) lines.push(`Cajero: ${ticket.cashierName}`);
+  if (ticket.customerName) lines.push(`Cliente: ${ticket.customerName}`);
+  lines.push(sep);
+
+  for (const item of ticket.items) {
+    lines.push(item.name.slice(0, width));
+    const qtyLabel = `${formatQuantity(item.quantityMilli, item.unit)} x ${formatMoney(item.unitPriceCents)}`;
+    lines.push(padRow(qtyLabel, formatMoney(item.lineTotalCents), width));
+  }
+
+  lines.push(sep);
+  if (ticket.discountCents > 0) {
+    lines.push(padRow('Subtotal', formatMoney(ticket.subtotalCents), width));
+    lines.push(padRow('Descuento', formatMoney(-ticket.discountCents), width));
+  }
+  lines.push(padRow('TOTAL', formatMoney(ticket.totalCents), width));
+  lines.push(padRow(`Pago (${ticket.paymentMethod})`, formatMoney(ticket.receivedCents), width));
+  if (ticket.changeCents > 0) {
+    lines.push(padRow('Cambio', formatMoney(ticket.changeCents), width));
+  }
+  lines.push(sep);
+  if (profile.footerText) lines.push(centerText(profile.footerText, width));
+  lines.push('', '', '');
+
+  const init = Buffer.from([ESC, 0x40]); // ESC @ initialize
+  const body = Buffer.from(`${lines.join('\n')}\n`, 'ascii');
+  const cut = Buffer.from([GS, 0x56, 0x00]); // GS V 0 full cut
+  const kick =
+    options?.kickDrawer ?? profile.openDrawer
+      ? Buffer.from([ESC, 0x70, 0x00, 0x19, 0xfa]) // ESC p 0 25 250 drawer kick
+      : Buffer.alloc(0);
+
+  return Buffer.concat([init, kick, body, cut]);
+}
+
+/**
+ * Non-blocking async print queue so checkout never waits on printer hardware.
+ */
+export class PrintQueue {
+  private readonly queue: Buffer[] = [];
+  private processing = false;
+
+  constructor(private readonly transport: (bytes: Buffer) => Promise<void>) {}
+
+  enqueue(bytes: Buffer): void {
+    this.queue.push(bytes);
+    void this.drain();
+  }
+
+  get pendingCount(): number {
+    return this.queue.length;
+  }
+
+  private async drain(): Promise<void> {
+    if (this.processing) return;
+    this.processing = true;
+    try {
+      while (this.queue.length > 0) {
+        const next = this.queue.shift();
+        if (next) {
+          await this.transport(next);
+        }
+      }
+    } finally {
+      this.processing = false;
+    }
+  }
+}

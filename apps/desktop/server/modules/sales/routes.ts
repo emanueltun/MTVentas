@@ -172,7 +172,7 @@ export function registerSaleRoutes(app: FastifyInstance, db: Database.Database):
       if (body.payment.method === 'fiado' && !body.customerId) {
         return reply.status(400).send({
           error: 'CUSTOMER_REQUIRED',
-          message: 'Selecciona un cliente para registrar una venta fiada',
+          message: 'Selecciona un cliente para registrar una venta a crédito',
         });
       }
 
@@ -366,7 +366,7 @@ export function registerSaleRoutes(app: FastifyInstance, db: Database.Database):
             body.id,
             body.cashSessionId,
             overrideByUserId,
-            `Venta fiada ${folio}`,
+            `Venta a crédito ${folio}`,
             actor.userId,
             actor.terminalId,
             now,

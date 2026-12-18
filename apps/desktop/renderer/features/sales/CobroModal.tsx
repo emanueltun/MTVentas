@@ -85,7 +85,7 @@ export function CobroModal({
         throw new Error('El efectivo recibido es menor al total a pagar');
       }
       if (method === 'fiado' && !selectedCustomer) {
-        throw new Error('Selecciona un cliente para registrar el fiado');
+        throw new Error('Selecciona un cliente para registrar el crédito');
       }
       if (method === 'fiado' && fiadoExceeds && adminPin.length < 4) {
         throw new Error('Ingresa el PIN de administrador para autorizar el límite excedido');
@@ -128,7 +128,7 @@ export function CobroModal({
     { id: 'efectivo', label: 'Efectivo', icon: Banknote },
     { id: 'tarjeta', label: 'Tarjeta', icon: CreditCard },
     { id: 'transferencia', label: 'Transfer.', icon: Landmark },
-    { id: 'fiado', label: 'Fiado', icon: Users },
+    { id: 'fiado', label: 'Crédito', icon: Users },
   ];
 
   const customers = customersQuery.data ?? [];
@@ -275,7 +275,7 @@ export function CobroModal({
           </div>
         )}
 
-        {/* FIADO (Approved Mockup #3) */}
+        {/* CRÉDITO */}
         {method === 'fiado' && (
           <div className="flex flex-col gap-gutter-sm">
             <div className="flex items-center justify-between">
@@ -434,7 +434,7 @@ export function CobroModal({
             disabled={submitMut.isPending}
             onClick={() => submitMut.mutate(false)}
           >
-            {method === 'fiado' ? 'Registrar fiado sin ticket' : 'Confirmar sin ticket'}
+            {method === 'fiado' ? 'Registrar crédito sin ticket' : 'Confirmar sin ticket'}
           </Button>
           <Button
             variant="primary"
@@ -445,7 +445,7 @@ export function CobroModal({
             {submitMut.isPending
               ? 'Registrando...'
               : method === 'fiado'
-                ? 'Registrar fiado e imprimir'
+                ? 'Registrar crédito e imprimir'
                 : 'Confirmar e imprimir ticket'}
           </Button>
         </div>

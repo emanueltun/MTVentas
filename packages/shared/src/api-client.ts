@@ -11,7 +11,11 @@ import type {
   CreateInventoryMovementRequest,
   CreateSaleRequest,
   Customer,
+  CustomerAbonoRequest,
+  CustomerAjusteRequest,
   CustomerCreate,
+  CustomerDetailResponse,
+  CustomerUpdate,
   Expense,
   ExpenseCreate,
   HealthResponse,
@@ -36,6 +40,7 @@ import type {
   SaleResponse,
   SetupStatus,
   ShoppingListResponse,
+  StoreProfile,
 } from './schemas/index.js';
 import {
   CashMovementSchema,
@@ -43,6 +48,7 @@ import {
   CashSessionSummarySchema,
   CategorySchema,
   ClosedCashSessionSchema,
+  CustomerDetailResponseSchema,
   CustomerSchema,
   ExpenseSchema,
   HealthResponseSchema,
@@ -58,6 +64,7 @@ import {
   SaleResponseSchema,
   SetupStatusSchema,
   ShoppingListResponseSchema,
+  StoreProfileSchema,
 } from './schemas/index.js';
 import { z } from 'zod';
 
@@ -385,17 +392,79 @@ export class MostradorApiClient {
     );
   }
 
-  // ── Customers (minimal for Cobro-Fiado) ─────────────────────────────────────
-  listCustomers(search?: string): Promise<Customer[]> {
-    const qs = search ? `?search=${encodeURIComponent(search)}` : '';
-    return this.request(`/api/customers${qs}`, { method: 'GET' }, (d) =>
+  // ── Customers (Crédito) ─────────────────────────────────────────────────────
+  listCustomers(
+    search?: string,
+    filter?: 'all' | 'with_balance' | 'ok' | 'exceeded',
+  ): Promise<Customer[]> {
+    const qs = new URLSearchParams();
+    if (search) qs.set('search', search);
+    if (filter) qs.set('filter', filter);
+    const q = qs.toString();
+    return this.request(`/api/customers${q ? `?${q}` : ''}`, { method: 'GET' }, (d) =>
       z.array(CustomerSchema).parse(d),
+    );
+  }
+
+  getCustomerDetail(id: string): Promise<CustomerDetailResponse> {
+    return this.request(`/api/customers/${encodeURIComponent(id)}`, { method: 'GET' }, (d) =>
+      CustomerDetailResponseSchema.parse(d),
     );
   }
 
   createCustomer(payload: CustomerCreate): Promise<Customer> {
     return this.request('/api/customers', { method: 'POST', body: JSON.stringify(payload) }, (d) =>
       CustomerSchema.parse(d),
+    );
+  }
+
+  updateCustomer(id: string, payload: CustomerUpdate): Promise<Customer> {
+    return this.request(
+      `/api/customers/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      (d) => CustomerSchema.parse(d),
+    );
+  }
+
+  deactivateCustomer(id: string): Promise<Customer> {
+    return this.request(
+      `/api/customers/${encodeURIComponent(id)}/deactivate`,
+      { method: 'POST' },
+      (d) => CustomerSchema.parse(d),
+    );
+  }
+
+  recordCustomerAbono(id: string, payload: CustomerAbonoRequest): Promise<CustomerDetailResponse> {
+    return this.request(
+      `/api/customers/${encodeURIComponent(id)}/abonos`,
+      { method: 'POST', body: JSON.stringify(payload) },
+      (d) => CustomerDetailResponseSchema.parse(d),
+    );
+  }
+
+  recordCustomerAjuste(
+    id: string,
+    payload: CustomerAjusteRequest,
+  ): Promise<CustomerDetailResponse> {
+    return this.request(
+      `/api/customers/${encodeURIComponent(id)}/ajustes`,
+      { method: 'POST', body: JSON.stringify(payload) },
+      (d) => CustomerDetailResponseSchema.parse(d),
+    );
+  }
+
+  // ── Settings (Store profile & Ticket template) ──────────────────────────────
+  getStoreProfile(): Promise<StoreProfile> {
+    return this.request('/api/settings/store-profile', { method: 'GET' }, (d) =>
+      StoreProfileSchema.parse(d),
+    );
+  }
+
+  updateStoreProfile(payload: StoreProfile): Promise<StoreProfile> {
+    return this.request(
+      '/api/settings/store-profile',
+      { method: 'PUT', body: JSON.stringify(payload) },
+      (d) => StoreProfileSchema.parse(d),
     );
   }
 
