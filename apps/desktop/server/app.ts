@@ -19,6 +19,7 @@ import { registerCashSessionRoutes } from './modules/cash-sessions/routes.js';
 import { registerCustomerRoutes } from './modules/customers/routes.js';
 import { registerHeldSaleRoutes } from './modules/held-sales/routes.js';
 import { registerInventoryRoutes } from './modules/inventory/routes.js';
+import { registerReportRoutes } from './modules/reports/routes.js';
 import { registerSaleRoutes } from './modules/sales/routes.js';
 
 export interface ServerOptions {
@@ -230,6 +231,7 @@ export async function createServer(options: ServerOptions): Promise<FastifyInsta
   registerCustomerRoutes(app, db);
   registerHeldSaleRoutes(app, db);
   registerInventoryRoutes(app, db);
+  registerReportRoutes(app, db);
   registerSaleRoutes(app, db);
 
   return app;

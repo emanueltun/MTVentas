@@ -433,6 +433,60 @@ export const ShoppingListResponseSchema = z.object({
 });
 export type ShoppingListResponse = z.infer<typeof ShoppingListResponseSchema>;
 
+// ─── Reports ──────────────────────────────────────────────────────────────────
+
+export const ReportQuerySchema = z.object({
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  terminalId: z.string().uuid().optional(),
+  userId: z.string().uuid().optional(),
+});
+export type ReportQuery = z.infer<typeof ReportQuerySchema>;
+
+export const ReportSummarySchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  salesTotalCents: z.number().int().nonnegative(),
+  costTotalCents: z.number().int().nonnegative(),
+  profitCents: z.number().int(),
+  ticketsCount: z.number().int().nonnegative(),
+  averageTicketCents: z.number().int().nonnegative(),
+  byDay: z.array(
+    z.object({
+      date: z.string(),
+      totalCents: z.number().int().nonnegative(),
+      ticketsCount: z.number().int().nonnegative(),
+    }),
+  ),
+  byPaymentMethod: z.array(
+    z.object({
+      method: PaymentMethodSchema,
+      totalCents: z.number().int().nonnegative(),
+      ticketsCount: z.number().int().nonnegative(),
+    }),
+  ),
+  topProducts: z.array(
+    z.object({
+      name: z.string(),
+      unit: ProductUnitSchema,
+      quantityMilli: z.number().int().nonnegative(),
+      revenueCents: z.number().int().nonnegative(),
+      profitCents: z.number().int(),
+    }),
+  ),
+  customersWithBalance: z.array(
+    z.object({
+      id: z.string().uuid(),
+      name: z.string(),
+      phone: z.string().nullable(),
+      balanceCents: z.number().int(),
+      creditLimitCents: z.number().int().nonnegative(),
+    }),
+  ),
+  totalReceivableCents: z.number().int().nonnegative(),
+});
+export type ReportSummary = z.infer<typeof ReportSummarySchema>;
+
 // ─── Customer Create (used by Cobro-Fiado quick-create) ──────────────────────
 
 export const CustomerCreateSchema = z.object({

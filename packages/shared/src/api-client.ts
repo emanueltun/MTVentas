@@ -31,6 +31,8 @@ import type {
   ProductListQuery,
   ProductListResponse,
   ProductUpdate,
+  ReportQuery,
+  ReportSummary,
   SaleResponse,
   SetupStatus,
   ShoppingListResponse,
@@ -52,6 +54,7 @@ import {
   InventoryMovementSchema,
   ProductListResponseSchema,
   ProductSchema,
+  ReportSummarySchema,
   SaleResponseSchema,
   SetupStatusSchema,
   ShoppingListResponseSchema,
@@ -459,5 +462,22 @@ export class MostradorApiClient {
 
   exportShoppingList(format: 'xlsx' | 'csv'): Promise<Blob> {
     return this.downloadBlob(`/api/inventory/shopping-list/export?format=${format}`);
+  }
+
+  // ── Reports ─────────────────────────────────────────────────────────────────
+  getReportSummary(query: ReportQuery): Promise<ReportSummary> {
+    const qs = new URLSearchParams({ from: query.from, to: query.to });
+    if (query.terminalId) qs.set('terminalId', query.terminalId);
+    if (query.userId) qs.set('userId', query.userId);
+    return this.request(`/api/reports/summary?${qs.toString()}`, { method: 'GET' }, (d) =>
+      ReportSummarySchema.parse(d),
+    );
+  }
+
+  exportReportExcel(query: ReportQuery): Promise<Blob> {
+    const qs = new URLSearchParams({ from: query.from, to: query.to });
+    if (query.terminalId) qs.set('terminalId', query.terminalId);
+    if (query.userId) qs.set('userId', query.userId);
+    return this.downloadBlob(`/api/reports/export?${qs.toString()}`);
   }
 }

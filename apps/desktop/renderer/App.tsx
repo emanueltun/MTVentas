@@ -10,6 +10,7 @@ import { SalesPage } from './features/sales/SalesPage';
 import { ProductsPage } from './features/products/ProductsPage';
 import { InventoryPage } from './features/inventory/InventoryPage';
 import { CashPage } from './features/cash/CashPage';
+import { ReportsPage } from './features/reports/ReportsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 
 const ROUTE_TITLES = {
@@ -152,6 +153,8 @@ export function App() {
         <InventoryPage />
       ) : activeRoute === 'caja' ? (
         <CashPage />
+      ) : activeRoute === 'reportes' ? (
+        <ReportsPage />
       ) : activeRoute === 'productos' ? (
         <ProductsPage />
       ) : activeRoute === 'configuracion' ? (
