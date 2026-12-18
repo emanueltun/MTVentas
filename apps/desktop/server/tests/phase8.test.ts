@@ -166,6 +166,14 @@ describe('Phase 8 — Users/PIN Auth & Encrypted Backups/Restore', () => {
     });
     expect(wrongPass.statusCode).toBe(403);
 
+    // Verify restored file is valid SQLite containing customer PII
+    // Mutate after backup so we confirm restore actually replaces live WAL state
+    await app.inject({
+      method: 'POST',
+      url: '/api/customers',
+      payload: { name: 'Cliente Posterior', phone: '5500000000', creditLimitCents: 10000 },
+    });
+
     // Valid restore succeeds and creates safety backup
     const okRestore = await app.inject({
       method: 'POST',
@@ -176,13 +184,12 @@ describe('Phase 8 — Users/PIN Auth & Encrypted Backups/Restore', () => {
     expect(okRestore.json().safetyBackup).toContain('safety-before-restore-');
     expect(fs.existsSync(dbPath)).toBe(true);
 
-    // Verify restored file is valid SQLite containing customer PII
+    // Verify restored file is valid SQLite containing original customer PII and NOT later row
     const restoredDb = openDatabase({ filePath: dbPath });
-    const custRow = restoredDb.prepare('SELECT name, phone FROM customers').get() as {
-      name: string;
-      phone: string;
-    };
-    expect(custRow).toEqual({ name: 'Doña Martha', phone: '5511223344' });
+    const custRows = restoredDb
+      .prepare('SELECT name, phone FROM customers ORDER BY name ASC')
+      .all() as Array<{ name: string; phone: string }>;
+    expect(custRows).toEqual([{ name: 'Doña Martha', phone: '5511223344' }]);
     restoredDb.close();
 
     await app.close();

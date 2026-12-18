@@ -1,4 +1,4 @@
-import type Database from 'better-sqlite3';
+import Database from 'better-sqlite3';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -158,9 +158,21 @@ export async function restoreBackupToPath(
   // Always take a safety backup of the live database before overwriting
   const safety = await runBackup(db, backupsDir, { prefix: 'safety-before-restore' });
 
-  const tmpRestore = `${targetDbPath}.restore.tmp`;
+  // Write backup bytes to a temporary file and restore via SQLite's Online Backup API.
+  // This avoids Windows EPERM/EBUSY errors from renaming over an open DB handle and
+  // keeps WAL/SHM state completely consistent.
+  const tmpRestore = path.join(backupsDir, `.restore-src-${crypto.randomUUID()}.db`);
   fs.writeFileSync(tmpRestore, plainBytes);
-  fs.renameSync(tmpRestore, targetDbPath);
+  let srcDb: Database.Database | null = null;
+  try {
+    db.pragma('wal_checkpoint(TRUNCATE)');
+    srcDb = new Database(tmpRestore, { readonly: true });
+    await srcDb.backup(targetDbPath);
+    db.pragma('wal_checkpoint(TRUNCATE)');
+  } finally {
+    srcDb?.close();
+    fs.rmSync(tmpRestore, { force: true });
+  }
 
   return { safetyBackup: safety.filename };
 }
