@@ -8,6 +8,7 @@ import { Badge } from './components/ui/Badge';
 import { SetupWizard } from './features/setup/SetupWizard';
 import { SalesPage } from './features/sales/SalesPage';
 import { ProductsPage } from './features/products/ProductsPage';
+import { InventoryPage } from './features/inventory/InventoryPage';
 import { CashPage } from './features/cash/CashPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 
@@ -147,6 +148,8 @@ export function App() {
     >
       {activeRoute === 'venta' ? (
         <SalesPage />
+      ) : activeRoute === 'inventario' ? (
+        <InventoryPage />
       ) : activeRoute === 'caja' ? (
         <CashPage />
       ) : activeRoute === 'productos' ? (

@@ -8,6 +8,7 @@ import type {
   CashSession,
   ClosedCashSession,
   CompleteSetupRequest,
+  CreateInventoryMovementRequest,
   CreateSaleRequest,
   Customer,
   CustomerCreate,
@@ -24,6 +25,7 @@ import type {
   ImportPresetCreate,
   ImportPreviewRequest,
   ImportPreviewResponse,
+  InventoryMovement,
   Product,
   ProductCreate,
   ProductListQuery,
@@ -31,6 +33,7 @@ import type {
   ProductUpdate,
   SaleResponse,
   SetupStatus,
+  ShoppingListResponse,
 } from './schemas/index.js';
 import {
   CashMovementSchema,
@@ -46,10 +49,12 @@ import {
   ImportParseResponseSchema,
   ImportPresetSchema,
   ImportPreviewResponseSchema,
+  InventoryMovementSchema,
   ProductListResponseSchema,
   ProductSchema,
   SaleResponseSchema,
   SetupStatusSchema,
+  ShoppingListResponseSchema,
 } from './schemas/index.js';
 import { z } from 'zod';
 
@@ -420,5 +425,39 @@ export class MostradorApiClient {
 
   deleteHeldSale(id: string): Promise<{ ok: boolean }> {
     return this.request(`/api/held-sales/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  // ── Inventory ───────────────────────────────────────────────────────────────
+  listInventoryMovements(params?: {
+    productId?: string;
+    type?: string;
+    limit?: number;
+  }): Promise<InventoryMovement[]> {
+    const qs = new URLSearchParams();
+    if (params?.productId) qs.set('productId', params.productId);
+    if (params?.type) qs.set('type', params.type);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const q = qs.toString();
+    return this.request(`/api/inventory/movements${q ? `?${q}` : ''}`, { method: 'GET' }, (d) =>
+      z.array(InventoryMovementSchema).parse(d),
+    );
+  }
+
+  createInventoryMovement(payload: CreateInventoryMovementRequest): Promise<InventoryMovement> {
+    return this.request(
+      '/api/inventory/movements',
+      { method: 'POST', body: JSON.stringify(payload) },
+      (d) => InventoryMovementSchema.parse(d),
+    );
+  }
+
+  getShoppingList(): Promise<ShoppingListResponse> {
+    return this.request('/api/inventory/shopping-list', { method: 'GET' }, (d) =>
+      ShoppingListResponseSchema.parse(d),
+    );
+  }
+
+  exportShoppingList(format: 'xlsx' | 'csv'): Promise<Blob> {
+    return this.downloadBlob(`/api/inventory/shopping-list/export?format=${format}`);
   }
 }

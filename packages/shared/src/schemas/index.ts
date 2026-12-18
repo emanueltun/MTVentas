@@ -387,6 +387,52 @@ export const ClosedCashSessionSchema = CashSessionSchema.extend({
 });
 export type ClosedCashSession = z.infer<typeof ClosedCashSessionSchema>;
 
+// ─── Inventory ────────────────────────────────────────────────────────────────
+
+export const InventoryMovementSchema = z.object({
+  id: z.string().uuid(),
+  productId: z.string().uuid(),
+  productName: z.string(),
+  barcode: z.string(),
+  unit: ProductUnitSchema,
+  type: InventoryMovementTypeSchema,
+  quantityMilli: z.number().int(),
+  stockAfterMilli: z.number().int(),
+  reason: z.string(),
+  userName: z.string().nullable(),
+  terminalCode: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type InventoryMovement = z.infer<typeof InventoryMovementSchema>;
+
+export const CreateInventoryMovementRequestSchema = z.object({
+  productId: z.string().uuid(),
+  type: z.enum(['entrada', 'salida', 'merma', 'ajuste']),
+  quantityMilli: z.number().int().refine((v) => v !== 0, 'La cantidad no puede ser cero'),
+  reason: z.string().trim().min(1, 'Describe el motivo del movimiento').max(200),
+});
+export type CreateInventoryMovementRequest = z.infer<typeof CreateInventoryMovementRequestSchema>;
+
+export const ShoppingListItemSchema = z.object({
+  productId: z.string().uuid(),
+  barcode: z.string(),
+  name: z.string(),
+  categoryName: z.string().nullable(),
+  unit: ProductUnitSchema,
+  stockMilli: z.number().int(),
+  minStockMilli: z.number().int().nonnegative(),
+  suggestedQtyMilli: z.number().int().positive(),
+  unitCostCents: z.number().int().nonnegative(),
+  estimatedCostCents: z.number().int().nonnegative(),
+});
+export type ShoppingListItem = z.infer<typeof ShoppingListItemSchema>;
+
+export const ShoppingListResponseSchema = z.object({
+  items: z.array(ShoppingListItemSchema),
+  totalEstimatedCostCents: z.number().int().nonnegative(),
+});
+export type ShoppingListResponse = z.infer<typeof ShoppingListResponseSchema>;
+
 // ─── Customer Create (used by Cobro-Fiado quick-create) ──────────────────────
 
 export const CustomerCreateSchema = z.object({
