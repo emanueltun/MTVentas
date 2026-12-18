@@ -174,10 +174,99 @@ describe('Phase 2 — Sales, Idempotency, Folios & Fiado Ledger', () => {
     });
     expect(res.statusCode).toBe(409);
     expect(res.json().error).toBe('INSUFFICIENT_STOCK');
+    expect(res.json().details?.productId).toBe(prod1.id);
 
     // Verify no folio consumed or half-saved sale left behind
     const salesCount = db.prepare('SELECT COUNT(*) AS cnt FROM sales').get() as { cnt: number };
     expect(salesCount.cnt).toBe(0);
+
+    // Quick per-sale override allows selling without stock
+    const overrideRes = await app.inject({
+      method: 'POST',
+      url: '/api/sales',
+      payload: {
+        id: crypto.randomUUID(),
+        cashSessionId: sessionId,
+        discountCents: 0,
+        allowNegativeStockOverride: true,
+        items: [
+          {
+            productId: prod1.id,
+            barcode: prod1.barcode,
+            name: prod1.name,
+            unit: 'pieza',
+            quantityMilli: 12000,
+            unitPriceCents: 1800,
+            discountCents: 0,
+          },
+        ],
+        payment: {
+          method: 'efectivo',
+          amountCents: 21600,
+          receivedCents: 21600,
+          changeCents: 0,
+        },
+      },
+    });
+    expect(overrideRes.statusCode).toBe(201);
+    const p1Stock = db.prepare('SELECT stock_milli FROM products WHERE id = ?').get(prod1.id) as {
+      stock_milli: number;
+    };
+    expect(p1Stock.stock_milli).toBe(-2000);
+
+    await app.close();
+  });
+
+  it('allows selling without stock automatically when product allowNegativeStock is enabled', async () => {
+    const { app, sessionId } = await bootstrap();
+
+    const prod = (
+      await app.inject({
+        method: 'POST',
+        url: '/api/products',
+        payload: {
+          barcode: 'NOSTOCK-1',
+          name: 'Hielo bolsa',
+          unit: 'pieza',
+          priceCents: 2500,
+          stockMilli: 0,
+          allowNegativeStock: true,
+        },
+      })
+    ).json();
+    expect(prod.allowNegativeStock).toBe(true);
+
+    const saleRes = await app.inject({
+      method: 'POST',
+      url: '/api/sales',
+      payload: {
+        id: crypto.randomUUID(),
+        cashSessionId: sessionId,
+        discountCents: 0,
+        items: [
+          {
+            productId: prod.id,
+            barcode: prod.barcode,
+            name: prod.name,
+            unit: 'pieza',
+            quantityMilli: 2000,
+            unitPriceCents: 2500,
+            discountCents: 0,
+          },
+        ],
+        payment: {
+          method: 'efectivo',
+          amountCents: 5000,
+          receivedCents: 5000,
+          changeCents: 0,
+        },
+      },
+    });
+    expect(saleRes.statusCode).toBe(201);
+    const stockRow = db.prepare('SELECT stock_milli FROM products WHERE id = ?').get(prod.id) as {
+      stock_milli: number;
+    };
+    expect(stockRow.stock_milli).toBe(-2000);
 
     await app.close();
   });

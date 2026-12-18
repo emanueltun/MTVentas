@@ -10,6 +10,8 @@ export interface CartItem {
   quantityMilli: number;
   unitPriceCents: number;
   stockMilli: number | null;
+  allowNegativeStock?: boolean;
+  overrideNegativeStock?: boolean;
   discountCents: number;
 }
 
@@ -26,9 +28,13 @@ interface CartState {
   selectedKey: string | null;
   pendingSaleId: string | null;
   lastSale: LastSaleSummary | null;
-  addProduct: (product: Product, quantityMilli?: number) => void;
+  addProduct: (
+    product: Product,
+    quantityMilli?: number,
+    options?: { overrideNegativeStock?: boolean; allowNegativeStock?: boolean },
+  ) => void;
   addAdHocItem: (name: string, unitPriceCents: number, quantityMilli?: number) => void;
-  setQuantity: (key: string, quantityMilli: number) => void;
+  setQuantity: (key: string, quantityMilli: number, overrideNegativeStock?: boolean) => void;
   stepQuantity: (key: string, deltaMilli: number) => void;
   removeItem: (key: string) => void;
   setDiscountCents: (cents: number) => void;
@@ -63,7 +69,7 @@ export const useCartStore = create<CartState>((set, get) => ({
   pendingSaleId: null,
   lastSale: null,
 
-  addProduct: (product, quantityMilli = 1000) => {
+  addProduct: (product, quantityMilli = 1000, options) => {
     set((state) => {
       const existing = state.items.find(
         (i) => i.productId === product.id && i.unit === product.unit,
@@ -72,7 +78,14 @@ export const useCartStore = create<CartState>((set, get) => ({
         return {
           items: state.items.map((i) =>
             i.key === existing.key
-              ? { ...i, quantityMilli: i.quantityMilli + quantityMilli }
+              ? {
+                  ...i,
+                  quantityMilli: i.quantityMilli + quantityMilli,
+                  allowNegativeStock:
+                    options?.allowNegativeStock ?? i.allowNegativeStock ?? product.allowNegativeStock,
+                  overrideNegativeStock:
+                    options?.overrideNegativeStock || i.overrideNegativeStock || false,
+                }
               : i,
           ),
           selectedKey: existing.key,
@@ -92,6 +105,8 @@ export const useCartStore = create<CartState>((set, get) => ({
             quantityMilli,
             unitPriceCents: product.priceCents,
             stockMilli: product.stockMilli,
+            allowNegativeStock: options?.allowNegativeStock ?? product.allowNegativeStock,
+            overrideNegativeStock: options?.overrideNegativeStock ?? false,
             discountCents: 0,
           },
         ],
@@ -123,13 +138,21 @@ export const useCartStore = create<CartState>((set, get) => ({
     }));
   },
 
-  setQuantity: (key, quantityMilli) => {
+  setQuantity: (key, quantityMilli, overrideNegativeStock) => {
     if (quantityMilli <= 0) {
       get().removeItem(key);
       return;
     }
     set((state) => ({
-      items: state.items.map((i) => (i.key === key ? { ...i, quantityMilli } : i)),
+      items: state.items.map((i) =>
+        i.key === key
+          ? {
+              ...i,
+              quantityMilli,
+              ...(overrideNegativeStock !== undefined ? { overrideNegativeStock } : {}),
+            }
+          : i,
+      ),
     }));
   },
 

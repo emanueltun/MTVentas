@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Banknote, CreditCard, Landmark, Plus, Printer, Users, X } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ApiClientError,
   formatMoney,
   parseMoneyToCents,
   type Customer,
@@ -46,6 +47,12 @@ export function CobroModal({
   const [newPhone, setNewPhone] = useState('');
   const [newLimit, setNewLimit] = useState('1000');
   const [error, setError] = useState<string | null>(null);
+  const [stockBlocked, setStockBlocked] = useState<{
+    message: string;
+    shouldPrint: boolean;
+  } | null>(null);
+
+  const hasCartNegativeOverride = items.some((i) => i.overrideNegativeStock);
 
   const customersQuery = useQuery({
     queryKey: ['customers', customerSearch],
@@ -80,7 +87,8 @@ export function CobroModal({
       fiadoNextBalance > selectedCustomer.creditLimitCents);
 
   const submitMut = useMutation({
-    mutationFn: async (shouldPrint: boolean) => {
+    mutationFn: async (args: { shouldPrint: boolean; allowNegativeOverride?: boolean }) => {
+      const { shouldPrint, allowNegativeOverride } = args;
       if (method === 'efectivo' && receivedCents < totalCents) {
         throw new Error('El efectivo recibido es menor al total a pagar');
       }
@@ -113,15 +121,27 @@ export function CobroModal({
           reference: reference.trim() || null,
         },
         ...(method === 'fiado' && fiadoExceeds ? { adminOverridePin: adminPin } : {}),
+        ...(allowNegativeOverride || hasCartNegativeOverride
+          ? { allowNegativeStockOverride: true }
+          : {}),
       });
       return { sale, shouldPrint };
     },
     onSuccess: ({ sale, shouldPrint }) => {
+      setStockBlocked(null);
       void qc.invalidateQueries({ queryKey: ['products'] });
       void qc.invalidateQueries({ queryKey: ['customers'] });
       onSuccess(sale, shouldPrint);
     },
-    onError: (err) => setError(err instanceof Error ? err.message : 'No se pudo completar el cobro'),
+    onError: (err, vars) => {
+      if (err instanceof ApiClientError && err.code === 'INSUFFICIENT_STOCK') {
+        setError(null);
+        setStockBlocked({ message: err.message, shouldPrint: vars.shouldPrint });
+        return;
+      }
+      setStockBlocked(null);
+      setError(err instanceof Error ? err.message : 'No se pudo completar el cobro');
+    },
   });
 
   const tabs: Array<{ id: PaymentMethod; label: string; icon: typeof Banknote }> = [
@@ -202,7 +222,7 @@ export function CobroModal({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
-                    submitMut.mutate(true);
+                    submitMut.mutate({ shouldPrint: true });
                   }
                 }}
                 className="w-full min-h-[56px] px-gutter-md rounded border-2 border-primary font-display text-display-md text-on-surface tabular-nums focus:ring-4 focus:ring-primary/15 focus:outline-none"
@@ -422,6 +442,30 @@ export function CobroModal({
           </div>
         )}
 
+        {stockBlocked && (
+          <div className="rounded bg-warning-container border border-warning/40 px-gutter-md py-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-on-warning-container">
+              <p className="font-label text-label-md">{stockBlocked.message}</p>
+              <p className="font-label text-label-sm">
+                Puedes completar esta venta sin existencia sin salir de esta pantalla.
+              </p>
+            </div>
+            <Button
+              variant="primary"
+              className="min-h-[40px] px-4 py-1.5 text-label-sm"
+              disabled={submitMut.isPending}
+              onClick={() =>
+                submitMut.mutate({
+                  shouldPrint: stockBlocked.shouldPrint,
+                  allowNegativeOverride: true,
+                })
+              }
+            >
+              Vender sin existencia
+            </Button>
+          </div>
+        )}
+
         {error && (
           <p className="rounded bg-error-container text-on-error-container px-3 py-2 font-label text-label-sm">
             {error}
@@ -432,14 +476,14 @@ export function CobroModal({
           <Button
             variant="secondary"
             disabled={submitMut.isPending}
-            onClick={() => submitMut.mutate(false)}
+            onClick={() => submitMut.mutate({ shouldPrint: false })}
           >
             {method === 'fiado' ? 'Registrar crédito sin ticket' : 'Confirmar sin ticket'}
           </Button>
           <Button
             variant="primary"
             disabled={submitMut.isPending}
-            onClick={() => submitMut.mutate(true)}
+            onClick={() => submitMut.mutate({ shouldPrint: true })}
           >
             <Printer className="w-5 h-5" aria-hidden="true" />
             {submitMut.isPending

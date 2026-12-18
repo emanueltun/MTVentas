@@ -24,6 +24,7 @@ interface ProductRow {
   cost_cents: number;
   stock_milli: number;
   min_stock_milli: number;
+  allow_negative_stock: number;
   active: number;
   created_at: string;
   updated_at: string;
@@ -41,6 +42,7 @@ function mapProduct(row: ProductRow): Product {
     costCents: row.cost_cents,
     stockMilli: row.stock_milli,
     minStockMilli: row.min_stock_milli,
+    allowNegativeStock: row.allow_negative_stock === 1,
     active: row.active === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -50,7 +52,7 @@ function mapProduct(row: ProductRow): Product {
 const SELECT_PRODUCT_SQL = `
   SELECT p.id, p.barcode, p.name, p.category_id, c.name AS category_name,
          p.unit, p.price_cents, p.cost_cents, p.stock_milli, p.min_stock_milli,
-         p.active, p.created_at, p.updated_at
+         p.allow_negative_stock, p.active, p.created_at, p.updated_at
   FROM products p
   LEFT JOIN categories c ON c.id = p.category_id
 `;
@@ -202,8 +204,8 @@ export function registerProductRoutes(app: FastifyInstance, db: Database.Databas
         db.prepare(
           `INSERT INTO products (
              id, barcode, name, category_id, unit, price_cents, cost_cents,
-             stock_milli, min_stock_milli, active, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+             stock_milli, min_stock_milli, allow_negative_stock, active, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
         ).run(
           id,
           req.body.barcode,
@@ -214,6 +216,7 @@ export function registerProductRoutes(app: FastifyInstance, db: Database.Databas
           req.body.costCents,
           req.body.stockMilli,
           req.body.minStockMilli,
+          req.body.allowNegativeStock ? 1 : 0,
           now,
           now,
         );
@@ -285,6 +288,12 @@ export function registerProductRoutes(app: FastifyInstance, db: Database.Databas
       const nextCost = req.body.costCents ?? current.cost_cents;
       const nextStock = req.body.stockMilli ?? current.stock_milli;
       const nextMinStock = req.body.minStockMilli ?? current.min_stock_milli;
+      const nextAllowNegative =
+        req.body.allowNegativeStock !== undefined
+          ? req.body.allowNegativeStock
+            ? 1
+            : 0
+          : current.allow_negative_stock;
       const nextActive = req.body.active !== undefined ? (req.body.active ? 1 : 0) : current.active;
 
       const stockDelta = nextStock - current.stock_milli;
@@ -295,7 +304,7 @@ export function registerProductRoutes(app: FastifyInstance, db: Database.Databas
           `UPDATE products
            SET barcode = ?, name = ?, category_id = ?, unit = ?,
                price_cents = ?, cost_cents = ?, stock_milli = ?, min_stock_milli = ?,
-               active = ?, updated_at = ?
+               allow_negative_stock = ?, active = ?, updated_at = ?
            WHERE id = ?`,
         ).run(
           nextBarcode,
@@ -306,6 +315,7 @@ export function registerProductRoutes(app: FastifyInstance, db: Database.Databas
           nextCost,
           nextStock,
           nextMinStock,
+          nextAllowNegative,
           nextActive,
           now,
           req.params.id,

@@ -280,9 +280,17 @@ export function registerSaleRoutes(app: FastifyInstance, db: Database.Database):
           let unitCostCents = 0;
           if (item.productId) {
             const product = db
-              .prepare('SELECT id, name, cost_cents, stock_milli FROM products WHERE id = ?')
+              .prepare(
+                'SELECT id, name, cost_cents, stock_milli, allow_negative_stock FROM products WHERE id = ?',
+              )
               .get(item.productId) as
-              | { id: string; name: string; cost_cents: number; stock_milli: number }
+              | {
+                  id: string;
+                  name: string;
+                  cost_cents: number;
+                  stock_milli: number;
+                  allow_negative_stock: number;
+                }
               | undefined;
             if (!product) {
               throw Object.assign(new Error(`Producto no encontrado: ${item.name}`), {
@@ -293,10 +301,23 @@ export function registerSaleRoutes(app: FastifyInstance, db: Database.Database):
             unitCostCents = product.cost_cents;
 
             const nextStock = product.stock_milli - item.quantityMilli;
-            if (!allowNegativeStock && nextStock < 0) {
+            const canSellWithoutStock =
+              allowNegativeStock ||
+              product.allow_negative_stock === 1 ||
+              body.allowNegativeStockOverride === true;
+            if (!canSellWithoutStock && nextStock < 0) {
               throw Object.assign(
                 new Error(`Existencia insuficiente para "${product.name}"`),
-                { statusCode: 409, code: 'INSUFFICIENT_STOCK' },
+                {
+                  statusCode: 409,
+                  code: 'INSUFFICIENT_STOCK',
+                  details: {
+                    productId: product.id,
+                    name: product.name,
+                    stockMilli: product.stock_milli,
+                    requestedMilli: item.quantityMilli,
+                  },
+                },
               );
             }
 

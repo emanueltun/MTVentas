@@ -118,6 +118,7 @@ export const ProductSchema = z.object({
   costCents: z.number().int().nonnegative(),
   stockMilli: z.number().int(),
   minStockMilli: z.number().int().nonnegative(),
+  allowNegativeStock: z.boolean().default(false),
   active: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -133,6 +134,7 @@ export const ProductCreateSchema = z.object({
   costCents: z.number().int().nonnegative('El costo no puede ser negativo').default(0),
   stockMilli: z.number().int().default(0),
   minStockMilli: z.number().int().nonnegative('El mínimo no puede ser negativo').default(0),
+  allowNegativeStock: z.boolean().default(false),
 });
 export type ProductCreate = z.infer<typeof ProductCreateSchema>;
 
@@ -219,6 +221,7 @@ export const CreateSaleRequestSchema = z.object({
     .string()
     .regex(/^\d{4,6}$/)
     .optional(),
+  allowNegativeStockOverride: z.boolean().optional(),
 });
 export type CreateSaleRequest = z.infer<typeof CreateSaleRequestSchema>;
 

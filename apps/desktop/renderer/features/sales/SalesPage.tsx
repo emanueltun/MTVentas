@@ -60,6 +60,11 @@ export function SalesPage() {
   const [barcodeInput, setBarcodeInput] = useState('');
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [weighedProduct, setWeighedProduct] = useState<Product | null>(null);
+  const [noStockPrompt, setNoStockPrompt] = useState<{
+    product: Product;
+    quantityMilli: number;
+  } | null>(null);
+  const [enablingNoStock, setEnablingNoStock] = useState(false);
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
 
   const {
@@ -99,6 +104,36 @@ export function SalesPage() {
     window.requestAnimationFrame(() => barcodeRef.current?.focus());
   }, []);
 
+  const tryAddProductWithStockCheck = useCallback(
+    (product: Product, quantityMilli: number) => {
+      const existingQty =
+        product.unit === 'pieza'
+          ? items
+              .filter((i) => i.productId === product.id && i.unit === product.unit)
+              .reduce((sum, i) => sum + i.quantityMilli, 0)
+          : 0;
+      const nextTotalQty = existingQty + quantityMilli;
+      const exceedsStock = nextTotalQty > product.stockMilli;
+
+      if (!exceedsStock) {
+        addProduct(product, quantityMilli);
+        showToast('ok', `Agregado: ${product.name}`);
+        focusBarcode();
+        return;
+      }
+
+      if (product.allowNegativeStock) {
+        addProduct(product, quantityMilli, { allowNegativeStock: true });
+        showToast('ok', `Agregado sin existencia: ${product.name}`);
+        focusBarcode();
+        return;
+      }
+
+      setNoStockPrompt({ product, quantityMilli });
+    },
+    [addProduct, focusBarcode, items, showToast],
+  );
+
   const handleProductPicked = useCallback(
     (product: Product) => {
       setActiveModal(null);
@@ -106,12 +141,32 @@ export function SalesPage() {
         setWeighedProduct(product);
         return;
       }
-      addProduct(product, 1000);
-      showToast('ok', `Agregado: ${product.name}`);
-      focusBarcode();
+      tryAddProductWithStockCheck(product, 1000);
     },
-    [addProduct, focusBarcode, showToast],
+    [tryAddProductWithStockCheck],
   );
+
+  async function handleEnableAlwaysAndAdd() {
+    if (!noStockPrompt) return;
+    setEnablingNoStock(true);
+    try {
+      const updated = await getApiClient().updateProduct(noStockPrompt.product.id, {
+        allowNegativeStock: true,
+      });
+      addProduct(updated, noStockPrompt.quantityMilli, {
+        allowNegativeStock: true,
+        overrideNegativeStock: true,
+      });
+      void qc.invalidateQueries({ queryKey: ['products'] });
+      showToast('ok', `Habilitado y agregado sin existencia: ${updated.name}`);
+      setNoStockPrompt(null);
+      focusBarcode();
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'No se pudo actualizar el artículo');
+    } finally {
+      setEnablingNoStock(false);
+    }
+  }
 
   const holdMut = useMutation({
     mutationFn: async () => {
@@ -168,6 +223,12 @@ export function SalesPage() {
     if (!currentSession) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
+        if (noStockPrompt) {
+          e.preventDefault();
+          setNoStockPrompt(null);
+          focusBarcode();
+          return;
+        }
         if (weighedProduct) {
           e.preventDefault();
           setWeighedProduct(null);
@@ -190,11 +251,11 @@ export function SalesPage() {
       // Intercept Ctrl+P even when focused in input so OS print dialog does not open
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
         e.preventDefault();
-        if (!activeModal && !weighedProduct) setActiveModal('adhoc');
+        if (!activeModal && !weighedProduct && !noStockPrompt) setActiveModal('adhoc');
         return;
       }
 
-      if (activeModal || weighedProduct) return;
+      if (activeModal || weighedProduct || noStockPrompt) return;
 
       if (e.key === 'F12') {
         e.preventDefault();
@@ -237,6 +298,7 @@ export function SalesPage() {
     focusBarcode,
     holdMut,
     items.length,
+    noStockPrompt,
     removeItem,
     selectedKey,
     weighedProduct,
@@ -477,8 +539,20 @@ export function SalesPage() {
                         <td className="px-gutter-sm py-2.5 text-right tabular-nums font-label text-label-lg whitespace-nowrap">
                           {formatMoney(lineTotal)}
                         </td>
-                        <td className="px-gutter-sm py-2.5 text-right tabular-nums text-on-surface-variant whitespace-nowrap">
-                          {item.stockMilli !== null ? formatQuantity(item.stockMilli, item.unit) : '—'}
+                        <td className="px-gutter-sm py-2.5 text-right tabular-nums whitespace-nowrap">
+                          {item.stockMilli !== null ? (
+                            item.quantityMilli > item.stockMilli ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-[12px]">
+                                {formatQuantity(item.stockMilli, item.unit)} · Sin stock
+                              </span>
+                            ) : (
+                              <span className="text-on-surface-variant">
+                                {formatQuantity(item.stockMilli, item.unit)}
+                              </span>
+                            )
+                          ) : (
+                            <span className="text-on-surface-variant">—</span>
+                          )}
                         </td>
                         <td className="px-gutter-xs py-2.5 text-center">
                           <button
@@ -632,16 +706,75 @@ export function SalesPage() {
         <WeighedProductModal
           product={weighedProduct}
           onConfirm={(qtyMilli) => {
-            addProduct(weighedProduct, qtyMilli);
-            showToast('ok', `Agregado: ${weighedProduct.name}`);
+            const picked = weighedProduct;
             setWeighedProduct(null);
-            focusBarcode();
+            tryAddProductWithStockCheck(picked, qtyMilli);
           }}
           onClose={() => {
             setWeighedProduct(null);
             focusBarcode();
           }}
         />
+      )}
+
+      {noStockPrompt && (
+        <div
+          className="fixed inset-0 z-50 bg-on-surface/50 flex items-center justify-center p-gutter-lg"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="no-stock-title"
+        >
+          <div className="w-full max-w-md bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+            <div className="flex flex-col gap-1">
+              <h2 id="no-stock-title" className="font-headline text-headline-md text-on-surface">
+                Sin existencia suficiente
+              </h2>
+              <p className="font-body text-body-md text-on-surface-variant tabular-nums">
+                <strong>{noStockPrompt.product.name}</strong> tiene{' '}
+                <strong>
+                  {formatQuantity(noStockPrompt.product.stockMilli, noStockPrompt.product.unit)}
+                </strong>{' '}
+                en inventario. ¿Deseas venderlo sin salir de la pantalla de ventas?
+              </p>
+            </div>
+            <div className="flex flex-col gap-gutter-xs pt-2 border-t border-outline-variant">
+              <Button
+                variant="primary"
+                disabled={enablingNoStock}
+                onClick={() => {
+                  addProduct(noStockPrompt.product, noStockPrompt.quantityMilli, {
+                    overrideNegativeStock: true,
+                  });
+                  showToast('ok', `Agregado sin existencia: ${noStockPrompt.product.name}`);
+                  setNoStockPrompt(null);
+                  focusBarcode();
+                }}
+              >
+                Vender esta vez
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={enablingNoStock}
+                onClick={() => void handleEnableAlwaysAndAdd()}
+              >
+                {enablingNoStock
+                  ? 'Guardando...'
+                  : 'Permitir siempre en este artículo y vender'}
+              </Button>
+              <Button
+                variant="secondary"
+                className="border-transparent text-on-surface-variant"
+                disabled={enablingNoStock}
+                onClick={() => {
+                  setNoStockPrompt(null);
+                  focusBarcode();
+                }}
+              >
+                Cancelar (Esc)
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
 
       {activeModal === 'cobro' && (

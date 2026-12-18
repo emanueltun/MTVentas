@@ -77,7 +77,13 @@ export async function createServer(options: ServerOptions): Promise<FastifyInsta
   });
 
   app.setErrorHandler((err, _req, reply) => {
-    const anyErr = err as { statusCode?: number; validation?: unknown; code?: string; message?: string };
+    const anyErr = err as {
+      statusCode?: number;
+      validation?: unknown;
+      code?: string;
+      message?: string;
+      details?: unknown;
+    };
     if (anyErr.validation) {
       return reply.status(400).send({
         error: 'VALIDATION_ERROR',
@@ -89,6 +95,7 @@ export async function createServer(options: ServerOptions): Promise<FastifyInsta
     return reply.status(status).send({
       error: anyErr.code ?? 'INTERNAL_ERROR',
       message: status >= 500 ? 'Error interno del servidor' : (anyErr.message ?? 'Error'),
+      ...(anyErr.details !== undefined ? { details: anyErr.details } : {}),
     });
   });
 

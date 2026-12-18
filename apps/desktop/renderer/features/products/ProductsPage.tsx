@@ -33,6 +33,7 @@ interface ProductFormState {
   cost: string;
   stock: string;
   minStock: string;
+  allowNegativeStock: boolean;
 }
 
 const EMPTY_FORM: ProductFormState = {
@@ -44,6 +45,7 @@ const EMPTY_FORM: ProductFormState = {
   cost: '0.00',
   stock: '0',
   minStock: '0',
+  allowNegativeStock: false,
 };
 
 function getStockStatus(product: Product): { label: string; variant: 'success' | 'warning' | 'error' } {
@@ -116,6 +118,7 @@ export function ProductsPage() {
         costCents,
         stockMilli,
         minStockMilli,
+        allowNegativeStock: form.allowNegativeStock,
       };
 
       if (editingProduct) {
@@ -166,6 +169,7 @@ export function ProductsPage() {
       cost: (product.costCents / 100).toFixed(2),
       stock: String(product.stockMilli / 1000),
       minStock: String(product.minStockMilli / 1000),
+      allowNegativeStock: product.allowNegativeStock,
     });
     setFormError(null);
     setDrawerOpen(true);
@@ -319,7 +323,14 @@ export function ProductsPage() {
                         {formatQuantity(product.stockMilli, product.unit)}
                       </td>
                       <td className="px-gutter-md py-3">
-                        <Badge variant={status.variant}>{status.label}</Badge>
+                        <div className="flex flex-col items-start gap-1">
+                          <Badge variant={status.variant}>{status.label}</Badge>
+                          {product.allowNegativeStock && (
+                            <span className="font-label text-[12px] text-primary">
+                              Venta sin existencia
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-gutter-md py-3">
                         <div className="flex items-center justify-center gap-gutter-xs">
@@ -488,6 +499,25 @@ export function ProductsPage() {
                 />
               </label>
             </div>
+
+            <label className="flex items-start gap-gutter-sm rounded border border-outline-variant bg-surface-container-low/60 p-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.allowNegativeStock}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, allowNegativeStock: e.target.checked }))
+                }
+                className="w-5 h-5 mt-0.5 accent-primary shrink-0"
+              />
+              <span className="flex flex-col gap-0.5">
+                <span className="font-label text-label-md text-on-surface">
+                  Vender sin existencia
+                </span>
+                <span className="font-label text-label-sm text-on-surface-variant">
+                  Permite hacer ventas rápidas desde caja aunque no haya existencia disponible.
+                </span>
+              </span>
+            </label>
 
             {editingProduct && (
               <p className="font-label text-label-sm text-on-surface-variant">
