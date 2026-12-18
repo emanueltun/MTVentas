@@ -36,6 +36,7 @@ async function startEmbeddedServer(): Promise<void> {
     mode: localConfig.mode,
     version: app.getVersion(),
     localToken: localConfig.localToken,
+    backupsDir: path.join(userDataDir, 'backups'),
   });
 
   // In monocaja mode, strictly bind to loopback only (never expose on LAN).

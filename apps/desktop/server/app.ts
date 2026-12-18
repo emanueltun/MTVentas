@@ -12,12 +12,16 @@ import {
   type AppMode,
 } from '@mtventas/shared';
 import { hashPin, hashToken } from './lib/crypto.js';
+import { registerCategoryRoutes } from './modules/categories/routes.js';
+import { registerProductRoutes } from './modules/products/routes.js';
+import { registerImportRoutes } from './modules/imports/routes.js';
 
 export interface ServerOptions {
   db: Database.Database;
   mode: AppMode;
   version: string;
   localToken?: string;
+  backupsDir?: string | null;
 }
 
 function getSetting<T>(db: Database.Database, key: string, fallback: T): T {
@@ -41,10 +45,11 @@ function setSetting(db: Database.Database, key: string, value: unknown, now: str
 }
 
 export async function createServer(options: ServerOptions): Promise<FastifyInstance> {
-  const { db, mode, version, localToken } = options;
+  const { db, mode, version, localToken, backupsDir = null } = options;
 
   const app = Fastify({
     logger: false,
+    bodyLimit: 50 * 1024 * 1024,
   }).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);
@@ -212,6 +217,10 @@ export async function createServer(options: ServerOptions): Promise<FastifyInsta
       };
     },
   );
+
+  registerCategoryRoutes(app, db);
+  registerProductRoutes(app, db);
+  registerImportRoutes(app, db, backupsDir);
 
   return app;
 }

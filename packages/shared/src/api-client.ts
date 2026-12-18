@@ -1,10 +1,37 @@
 import type {
   ApiErrorBody,
+  Category,
+  CategoryCreate,
+  CategoryUpdate,
   CompleteSetupRequest,
   HealthResponse,
+  ImportBatch,
+  ImportExecuteRequest,
+  ImportParseRequest,
+  ImportParseResponse,
+  ImportPreset,
+  ImportPresetCreate,
+  ImportPreviewRequest,
+  ImportPreviewResponse,
+  Product,
+  ProductCreate,
+  ProductListQuery,
+  ProductListResponse,
+  ProductUpdate,
   SetupStatus,
 } from './schemas/index.js';
-import { HealthResponseSchema, SetupStatusSchema } from './schemas/index.js';
+import {
+  CategorySchema,
+  HealthResponseSchema,
+  ImportBatchSchema,
+  ImportParseResponseSchema,
+  ImportPresetSchema,
+  ImportPreviewResponseSchema,
+  ProductListResponseSchema,
+  ProductSchema,
+  SetupStatusSchema,
+} from './schemas/index.js';
+import { z } from 'zod';
 
 export class ApiClientError extends Error {
   constructor(
@@ -45,7 +72,11 @@ export class MostradorApiClient {
     this.getToken = options.getToken;
     this.onNetworkError = options.onNetworkError;
     this.onUnauthorized = options.onUnauthorized;
-    this.timeoutMs = options.timeoutMs ?? 10_000;
+    this.timeoutMs = options.timeoutMs ?? 60_000;
+  }
+
+  getBaseUrl(): string {
+    return this.baseUrl;
   }
 
   async request<T>(
@@ -101,23 +132,167 @@ export class MostradorApiClient {
     return parse ? parse(body) : (body as T);
   }
 
+  async downloadBlob(path: string): Promise<Blob> {
+    const headers = new Headers();
+    const token = this.getToken?.();
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+    const response = await fetch(`${this.baseUrl}${path}`, { headers });
+    if (!response.ok) {
+      throw new ApiClientError(
+        response.status,
+        'DOWNLOAD_ERROR',
+        'No se pudo descargar el archivo',
+      );
+    }
+    return response.blob();
+  }
+
+  // ── System & Setup ──────────────────────────────────────────────────────────
   health(): Promise<HealthResponse> {
-    return this.request('/api/health', { method: 'GET' }, (data) =>
-      HealthResponseSchema.parse(data),
-    );
+    return this.request('/api/health', { method: 'GET' }, (d) => HealthResponseSchema.parse(d));
   }
 
   getSetupStatus(): Promise<SetupStatus> {
-    return this.request('/api/setup/status', { method: 'GET' }, (data) =>
-      SetupStatusSchema.parse(data),
-    );
+    return this.request('/api/setup/status', { method: 'GET' }, (d) => SetupStatusSchema.parse(d));
   }
 
   completeSetup(payload: CompleteSetupRequest): Promise<SetupStatus> {
     return this.request(
       '/api/setup/complete',
       { method: 'POST', body: JSON.stringify(payload) },
-      (data) => SetupStatusSchema.parse(data),
+      (d) => SetupStatusSchema.parse(d),
     );
+  }
+
+  // ── Categories ──────────────────────────────────────────────────────────────
+  listCategories(): Promise<Category[]> {
+    return this.request('/api/categories', { method: 'GET' }, (d) =>
+      z.array(CategorySchema).parse(d),
+    );
+  }
+
+  createCategory(payload: CategoryCreate): Promise<Category> {
+    return this.request(
+      '/api/categories',
+      { method: 'POST', body: JSON.stringify(payload) },
+      (d) => CategorySchema.parse(d),
+    );
+  }
+
+  updateCategory(id: string, payload: CategoryUpdate): Promise<Category> {
+    return this.request(
+      `/api/categories/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      (d) => CategorySchema.parse(d),
+    );
+  }
+
+  deleteCategory(id: string): Promise<{ ok: boolean }> {
+    return this.request(`/api/categories/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  // ── Products ────────────────────────────────────────────────────────────────
+  listProducts(query: ProductListQuery = {}): Promise<ProductListResponse> {
+    const params = new URLSearchParams();
+    if (query.search) params.set('search', query.search);
+    if (query.categoryId) params.set('categoryId', query.categoryId);
+    if (query.status) params.set('status', query.status);
+    if (query.includeInactive !== undefined) {
+      params.set('includeInactive', String(query.includeInactive));
+    }
+    if (query.limit !== undefined) params.set('limit', String(query.limit));
+    if (query.offset !== undefined) params.set('offset', String(query.offset));
+    const qs = params.toString();
+    return this.request(`/api/products${qs ? `?${qs}` : ''}`, { method: 'GET' }, (d) =>
+      ProductListResponseSchema.parse(d),
+    );
+  }
+
+  getProductByBarcode(barcode: string): Promise<Product> {
+    return this.request(
+      `/api/products/by-barcode/${encodeURIComponent(barcode)}`,
+      { method: 'GET' },
+      (d) => ProductSchema.parse(d),
+    );
+  }
+
+  createProduct(payload: ProductCreate): Promise<Product> {
+    return this.request('/api/products', { method: 'POST', body: JSON.stringify(payload) }, (d) =>
+      ProductSchema.parse(d),
+    );
+  }
+
+  updateProduct(id: string, payload: ProductUpdate): Promise<Product> {
+    return this.request(
+      `/api/products/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      (d) => ProductSchema.parse(d),
+    );
+  }
+
+  deleteProduct(id: string): Promise<Product> {
+    return this.request(`/api/products/${encodeURIComponent(id)}`, { method: 'DELETE' }, (d) =>
+      ProductSchema.parse(d),
+    );
+  }
+
+  exportProducts(format: 'xlsx' | 'csv'): Promise<Blob> {
+    return this.downloadBlob(`/api/products/export?format=${format}`);
+  }
+
+  // ── Imports ─────────────────────────────────────────────────────────────────
+  parseImportFile(payload: ImportParseRequest): Promise<ImportParseResponse> {
+    return this.request(
+      '/api/imports/parse',
+      { method: 'POST', body: JSON.stringify(payload) },
+      (d) => ImportParseResponseSchema.parse(d),
+    );
+  }
+
+  previewImport(payload: ImportPreviewRequest): Promise<ImportPreviewResponse> {
+    return this.request(
+      '/api/imports/preview',
+      { method: 'POST', body: JSON.stringify(payload) },
+      (d) => ImportPreviewResponseSchema.parse(d),
+    );
+  }
+
+  executeImport(payload: ImportExecuteRequest): Promise<ImportBatch> {
+    return this.request(
+      '/api/imports/execute',
+      { method: 'POST', body: JSON.stringify(payload) },
+      (d) => ImportBatchSchema.parse(d),
+    );
+  }
+
+  listImportBatches(): Promise<ImportBatch[]> {
+    return this.request('/api/imports/batches', { method: 'GET' }, (d) =>
+      z.array(ImportBatchSchema).parse(d),
+    );
+  }
+
+  downloadImportReportCsv(batchId: string): Promise<Blob> {
+    return this.downloadBlob(`/api/imports/batches/${encodeURIComponent(batchId)}/report.csv`);
+  }
+
+  listImportPresets(entity?: string): Promise<ImportPreset[]> {
+    const qs = entity ? `?entity=${encodeURIComponent(entity)}` : '';
+    return this.request(`/api/imports/presets${qs}`, { method: 'GET' }, (d) =>
+      z.array(ImportPresetSchema).parse(d),
+    );
+  }
+
+  createImportPreset(payload: ImportPresetCreate): Promise<ImportPreset> {
+    return this.request(
+      '/api/imports/presets',
+      { method: 'POST', body: JSON.stringify(payload) },
+      (d) => ImportPresetSchema.parse(d),
+    );
+  }
+
+  deleteImportPreset(id: string): Promise<{ ok: boolean }> {
+    return this.request(`/api/imports/presets/${encodeURIComponent(id)}`, { method: 'DELETE' });
   }
 }

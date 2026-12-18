@@ -6,6 +6,8 @@ import { AppShell } from './components/ui/AppShell';
 import { Card } from './components/ui/Card';
 import { Badge } from './components/ui/Badge';
 import { SetupWizard } from './features/setup/SetupWizard';
+import { ProductsPage } from './features/products/ProductsPage';
+import { SettingsPage } from './features/settings/SettingsPage';
 
 const ROUTE_TITLES = {
   venta: 'Venta',
@@ -97,7 +99,8 @@ export function App() {
       footer={
         <>
           <span>
-            <strong className="text-on-surface">Fase 0</strong> Base lista · Sin llamadas externas
+            <strong className="text-on-surface">Fase 1</strong> Catálogo e Importación activos · Sin
+            llamadas externas
           </span>
           <span className="text-primary font-semibold">
             Modo: {mode === 'monocaja' ? 'Una sola caja (127.0.0.1)' : mode}
@@ -105,24 +108,29 @@ export function App() {
         </>
       }
     >
-      <div className="max-w-3xl flex flex-col gap-gutter-md">
-        <Card className="flex flex-col gap-gutter-sm">
-          <div className="flex items-center justify-between">
-            <h1 className="font-headline text-headline-lg text-on-surface">
-              {ROUTE_TITLES[activeRoute]}
-            </h1>
-            <Badge variant="success">
-              <CheckCircle2 className="w-4 h-4 mr-1" aria-hidden="true" />
-              Base lista
-            </Badge>
-          </div>
-          <p className="font-body text-body-md text-on-surface-variant">
-            La estructura de Mostrador (Electron + Fastify + SQLite WAL + React) está operando
-            correctamente en español y sin dependencias externas. Este módulo se implementará en la
-            siguiente fase.
-          </p>
-        </Card>
-      </div>
+      {activeRoute === 'productos' ? (
+        <ProductsPage />
+      ) : activeRoute === 'configuracion' ? (
+        <SettingsPage />
+      ) : (
+        <div className="max-w-3xl flex flex-col gap-gutter-md">
+          <Card className="flex flex-col gap-gutter-sm">
+            <div className="flex items-center justify-between">
+              <h1 className="font-headline text-headline-lg text-on-surface">
+                {ROUTE_TITLES[activeRoute]}
+              </h1>
+              <Badge variant="neutral">
+                <CheckCircle2 className="w-4 h-4 mr-1" aria-hidden="true" />
+                Próxima fase
+              </Badge>
+            </div>
+            <p className="font-body text-body-md text-on-surface-variant">
+              Este módulo se implementará en la siguiente fase. Ya puedes usar{' '}
+              <strong>Productos</strong> y <strong>Configuración → Importar datos</strong>.
+            </p>
+          </Card>
+        </div>
+      )}
     </AppShell>
   );
 }

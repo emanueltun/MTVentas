@@ -85,13 +85,27 @@ export const CompleteSetupRequestSchema = z.object({
 });
 export type CompleteSetupRequest = z.infer<typeof CompleteSetupRequestSchema>;
 
+// ─── Categories ───────────────────────────────────────────────────────────────
+
 export const CategorySchema = z.object({
   id: z.string().uuid(),
   name: z.string().min(1),
   color: z.string().nullable(),
+  productCount: z.number().int().nonnegative().optional(),
   createdAt: z.string(),
 });
 export type Category = z.infer<typeof CategorySchema>;
+
+export const CategoryCreateSchema = z.object({
+  name: z.string().trim().min(1, 'El nombre de la categoría es obligatorio').max(60),
+  color: z.string().trim().max(20).nullable().optional(),
+});
+export type CategoryCreate = z.infer<typeof CategoryCreateSchema>;
+
+export const CategoryUpdateSchema = CategoryCreateSchema.partial();
+export type CategoryUpdate = z.infer<typeof CategoryUpdateSchema>;
+
+// ─── Products ─────────────────────────────────────────────────────────────────
 
 export const ProductSchema = z.object({
   id: z.string().uuid(),
@@ -109,6 +123,43 @@ export const ProductSchema = z.object({
   updatedAt: z.string(),
 });
 export type Product = z.infer<typeof ProductSchema>;
+
+export const ProductCreateSchema = z.object({
+  barcode: z.string().trim().min(1, 'El código de barras es obligatorio').max(64),
+  name: z.string().trim().min(1, 'El nombre del producto es obligatorio').max(160),
+  categoryId: z.string().uuid().nullable().optional(),
+  unit: ProductUnitSchema.default('pieza'),
+  priceCents: z.number().int().nonnegative('El precio no puede ser negativo'),
+  costCents: z.number().int().nonnegative('El costo no puede ser negativo').default(0),
+  stockMilli: z.number().int().default(0),
+  minStockMilli: z.number().int().nonnegative('El mínimo no puede ser negativo').default(0),
+});
+export type ProductCreate = z.infer<typeof ProductCreateSchema>;
+
+export const ProductUpdateSchema = ProductCreateSchema.partial().extend({
+  active: z.boolean().optional(),
+});
+export type ProductUpdate = z.infer<typeof ProductUpdateSchema>;
+
+export const ProductListQuerySchema = z.object({
+  search: z.string().optional(),
+  categoryId: z.string().uuid().optional(),
+  status: z.enum(['all', 'ok', 'low', 'out']).optional(),
+  includeInactive: z.coerce.boolean().optional(),
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+});
+export type ProductListQuery = z.infer<typeof ProductListQuerySchema>;
+
+export const ProductListResponseSchema = z.object({
+  items: z.array(ProductSchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative(),
+});
+export type ProductListResponse = z.infer<typeof ProductListResponseSchema>;
+
+// ─── Customers ────────────────────────────────────────────────────────────────
 
 export const CustomerSchema = z.object({
   id: z.string().uuid(),
@@ -139,6 +190,8 @@ export const CustomerMovementSchema = z.object({
 });
 export type CustomerMovement = z.infer<typeof CustomerMovementSchema>;
 
+// ─── Sales ────────────────────────────────────────────────────────────────────
+
 export const CreateSaleItemSchema = z.object({
   productId: z.string().uuid().nullable(),
   barcode: z.string().min(1),
@@ -162,9 +215,115 @@ export const CreateSaleRequestSchema = z.object({
     changeCents: z.number().int().nonnegative(),
     reference: z.string().max(100).nullable().optional(),
   }),
-  adminOverridePin: z.string().regex(/^\d{4,6}$/).optional(),
+  adminOverridePin: z
+    .string()
+    .regex(/^\d{4,6}$/)
+    .optional(),
 });
 export type CreateSaleRequest = z.infer<typeof CreateSaleRequestSchema>;
+
+// ─── Data Import Wizard ───────────────────────────────────────────────────────
+
+export const ImportEntitySchema = z.enum(['productos', 'clientes', 'ventas']);
+export const ImportPolicySchema = z.enum(['skip', 'update', 'create_new']);
+export type ImportPolicy = z.infer<typeof ImportPolicySchema>;
+
+export const ImportMappingSchema = z.record(z.string(), z.string().nullable());
+export type ImportMapping = z.infer<typeof ImportMappingSchema>;
+
+export const ImportParseRequestSchema = z.object({
+  entity: ImportEntitySchema,
+  filename: z.string().min(1),
+  contentBase64: z.string().min(1),
+});
+export type ImportParseRequest = z.infer<typeof ImportParseRequestSchema>;
+
+export const ImportParseResponseSchema = z.object({
+  uploadId: z.string().uuid(),
+  filename: z.string(),
+  entity: ImportEntitySchema,
+  headers: z.array(z.string()),
+  totalRows: z.number().int().nonnegative(),
+  suggestedMapping: ImportMappingSchema,
+  sampleRows: z.array(z.record(z.string(), z.string())),
+});
+export type ImportParseResponse = z.infer<typeof ImportParseResponseSchema>;
+
+export const ImportPreviewRequestSchema = z.object({
+  uploadId: z.string().uuid(),
+  entity: ImportEntitySchema,
+  mapping: ImportMappingSchema,
+});
+export type ImportPreviewRequest = z.infer<typeof ImportPreviewRequestSchema>;
+
+export const ImportPreviewRowSchema = z.object({
+  rowNumber: z.number().int().positive(),
+  raw: z.record(z.string(), z.string()),
+  normalized: z.record(z.string(), z.unknown()),
+  errors: z.array(z.string()),
+  warnings: z.array(z.string()),
+  isDuplicate: z.boolean(),
+});
+export type ImportPreviewRow = z.infer<typeof ImportPreviewRowSchema>;
+
+export const ImportPreviewResponseSchema = z.object({
+  totalRows: z.number().int().nonnegative(),
+  validCount: z.number().int().nonnegative(),
+  errorCount: z.number().int().nonnegative(),
+  warningCount: z.number().int().nonnegative(),
+  duplicateCount: z.number().int().nonnegative(),
+  rows: z.array(ImportPreviewRowSchema),
+});
+export type ImportPreviewResponse = z.infer<typeof ImportPreviewResponseSchema>;
+
+export const ImportExecuteRequestSchema = z.object({
+  uploadId: z.string().uuid(),
+  entity: ImportEntitySchema,
+  mapping: ImportMappingSchema,
+  policy: ImportPolicySchema,
+});
+export type ImportExecuteRequest = z.infer<typeof ImportExecuteRequestSchema>;
+
+export const ImportRowIssueSchema = z.object({
+  rowNumber: z.number().int().positive(),
+  message: z.string(),
+  identifier: z.string().optional(),
+});
+export type ImportRowIssue = z.infer<typeof ImportRowIssueSchema>;
+
+export const ImportBatchSchema = z.object({
+  id: z.string().uuid(),
+  entity: ImportEntitySchema,
+  filename: z.string(),
+  policy: ImportPolicySchema,
+  backupPath: z.string().nullable(),
+  createdCount: z.number().int().nonnegative(),
+  updatedCount: z.number().int().nonnegative(),
+  skippedCount: z.number().int().nonnegative(),
+  errorCount: z.number().int().nonnegative(),
+  errors: z.array(ImportRowIssueSchema),
+  createdAt: z.string(),
+});
+export type ImportBatch = z.infer<typeof ImportBatchSchema>;
+
+export const ImportPresetSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1),
+  entity: ImportEntitySchema,
+  mapping: ImportMappingSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type ImportPreset = z.infer<typeof ImportPresetSchema>;
+
+export const ImportPresetCreateSchema = z.object({
+  name: z.string().trim().min(1, 'El nombre del perfil es obligatorio').max(60),
+  entity: ImportEntitySchema,
+  mapping: ImportMappingSchema,
+});
+export type ImportPresetCreate = z.infer<typeof ImportPresetCreateSchema>;
+
+// ─── Errors ───────────────────────────────────────────────────────────────────
 
 export const ApiErrorSchema = z.object({
   error: z.string(),
