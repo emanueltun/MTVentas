@@ -22,11 +22,19 @@ import { registerInventoryRoutes } from './modules/inventory/routes.js';
 import { registerReportRoutes } from './modules/reports/routes.js';
 import { registerSaleRoutes } from './modules/sales/routes.js';
 import { registerSettingsRoutes } from './modules/settings/routes.js';
+import { registerTerminalRoutes } from './modules/terminals/routes.js';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    terminalId?: string;
+  }
+}
 
 export interface ServerOptions {
   db: Database.Database;
   mode: AppMode;
   version: string;
+  port?: number;
   localToken?: string;
   backupsDir?: string | null;
 }
@@ -52,7 +60,7 @@ function setSetting(db: Database.Database, key: string, value: unknown, now: str
 }
 
 export async function createServer(options: ServerOptions): Promise<FastifyInstance> {
-  const { db, mode, version, localToken, backupsDir = null } = options;
+  const { db, mode, version, port = 47831, localToken, backupsDir = null } = options;
 
   const app = Fastify({
     logger: false,
@@ -92,13 +100,18 @@ export async function createServer(options: ServerOptions): Promise<FastifyInsta
     const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
 
     if (mode === 'monocaja') {
-      // If a localToken is configured, require it when provided or strictly match
+      // If a localToken is configured, require it strictly
       if (localToken && token !== localToken) {
         return reply.status(401).send({
           error: 'UNAUTHORIZED',
           message: 'Token local inválido',
         });
       }
+      return;
+    }
+
+    // In server mode, accept either the owner's localToken OR a paired client terminal token
+    if (localToken && token === localToken) {
       return;
     }
 
@@ -119,6 +132,7 @@ export async function createServer(options: ServerOptions): Promise<FastifyInsta
         message: 'Esta caja no está autorizada o fue revocada',
       });
     }
+    req.terminalId = terminal.id;
     db.prepare('UPDATE terminals SET last_seen_at = ? WHERE id = ?').run(
       new Date().toISOString(),
       terminal.id,
@@ -235,6 +249,7 @@ export async function createServer(options: ServerOptions): Promise<FastifyInsta
   registerReportRoutes(app, db);
   registerSaleRoutes(app, db);
   registerSettingsRoutes(app, db);
+  registerTerminalRoutes(app, db, port);
 
   return app;
 }

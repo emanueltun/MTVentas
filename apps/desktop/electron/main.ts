@@ -35,6 +35,7 @@ async function startEmbeddedServer(): Promise<void> {
     db: dbInstance,
     mode: localConfig.mode,
     version: app.getVersion(),
+    port: localConfig.apiPort,
     localToken: localConfig.localToken,
     backupsDir: path.join(userDataDir, 'backups'),
   });
@@ -44,11 +45,40 @@ async function startEmbeddedServer(): Promise<void> {
   await apiServer.listen({ host, port: localConfig.apiPort });
 }
 
+async function restartEmbeddedServer(): Promise<void> {
+  if (apiServer) {
+    await apiServer.close().catch(() => undefined);
+    apiServer = null;
+  }
+  if (dbInstance && localConfig.mode === 'client') {
+    dbInstance.close();
+    dbInstance = null;
+  }
+  if (localConfig.mode !== 'client') {
+    if (!dbInstance) {
+      await startEmbeddedServer();
+      return;
+    }
+    apiServer = await createServer({
+      db: dbInstance,
+      mode: localConfig.mode,
+      version: app.getVersion(),
+      port: localConfig.apiPort,
+      localToken: localConfig.localToken,
+      backupsDir: path.join(app.getPath('userData'), 'backups'),
+    });
+    const host = localConfig.mode === 'server' ? '0.0.0.0' : '127.0.0.1';
+    await apiServer.listen({ host, port: localConfig.apiPort });
+  }
+}
+
 function registerIpcHandlers(): void {
   ipcMain.handle('mostrador:get-runtime', () => ({
     apiBaseUrl: getApiBaseUrl(),
     mode: localConfig.mode,
-    localToken: localConfig.mode === 'monocaja' ? localConfig.localToken : null,
+    localToken:
+      localConfig.mode === 'client' ? localConfig.clientToken : localConfig.localToken,
+    terminalCode: localConfig.terminalCode,
     version: app.getVersion(),
     autoStart: localConfig.autoStart,
   }));
@@ -62,14 +92,35 @@ function registerIpcHandlers(): void {
     return { autoStart: localConfig.autoStart };
   });
 
-  ipcMain.handle('mostrador:save-client-config', (_evt, serverUrl: string) => {
-    localConfig = {
-      ...localConfig,
-      mode: 'client',
-      serverUrl: serverUrl.replace(/\/+$/, ''),
-    };
+  ipcMain.handle(
+    'mostrador:save-client-config',
+    (_evt, payload: { serverUrl: string; clientToken?: string | null; terminalCode?: string | null }) => {
+      localConfig = {
+        ...localConfig,
+        mode: 'client',
+        serverUrl: payload.serverUrl.replace(/\/+$/, ''),
+        clientToken: payload.clientToken ?? localConfig.clientToken,
+        terminalCode: payload.terminalCode ?? localConfig.terminalCode,
+      };
+      saveLocalConfig(app.getPath('userData'), localConfig);
+      return { apiBaseUrl: getApiBaseUrl(), mode: localConfig.mode };
+    },
+  );
+
+  ipcMain.handle('mostrador:switch-mode', async (_evt, nextMode: 'monocaja' | 'server') => {
+    if (localConfig.mode === 'client') {
+      throw new Error('Una caja cliente no puede convertirse en servidor');
+    }
+    if (nextMode === 'monocaja' && dbInstance) {
+      const now = new Date().toISOString();
+      dbInstance
+        .prepare("UPDATE terminals SET revoked_at = ? WHERE mode = 'client' AND revoked_at IS NULL")
+        .run(now);
+    }
+    localConfig = { ...localConfig, mode: nextMode };
     saveLocalConfig(app.getPath('userData'), localConfig);
-    return { apiBaseUrl: getApiBaseUrl(), mode: localConfig.mode };
+    await restartEmbeddedServer();
+    return { mode: localConfig.mode, apiBaseUrl: getApiBaseUrl() };
   });
 }
 

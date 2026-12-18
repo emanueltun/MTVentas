@@ -147,7 +147,7 @@ export function registerSaleRoutes(app: FastifyInstance, db: Database.Database):
         return reply.status(200).send(loadSaleResponse(db, existingSale.id, true));
       }
 
-      const actor = resolveActiveActor(db);
+      const actor = resolveActiveActor(db, req.terminalId);
       const allowNegativeStock = getAllowNegativeStock(db);
       const body = req.body;
       const now = new Date().toISOString();
@@ -391,7 +391,7 @@ export function registerSaleRoutes(app: FastifyInstance, db: Database.Database):
       },
     },
     async (req, reply) => {
-      const actor = resolveActiveActor(db);
+      const actor = resolveActiveActor(db, req.terminalId);
       const now = new Date().toISOString();
 
       const tx = db.transaction(() => {

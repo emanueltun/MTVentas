@@ -6,15 +6,27 @@ export interface ActiveActor {
 }
 
 /**
- * Resolves the active terminal and default actor for requests before full
- * per-user PIN sessions are wired (Phase 8). Throws if setup is incomplete.
+ * Resolves the active terminal (preferring the authenticated request terminalId
+ * in multicaja mode) and default user before full per-user PIN sessions (Phase 8).
  */
-export function resolveActiveActor(db: Database.Database): ActiveActor {
-  const terminal = db
-    .prepare('SELECT id FROM terminals WHERE revoked_at IS NULL ORDER BY created_at ASC LIMIT 1')
-    .get() as { id: string } | undefined;
+export function resolveActiveActor(
+  db: Database.Database,
+  preferredTerminalId?: string | null,
+): ActiveActor {
+  const terminal = (
+    preferredTerminalId
+      ? db
+          .prepare('SELECT id FROM terminals WHERE id = ? AND revoked_at IS NULL LIMIT 1')
+          .get(preferredTerminalId)
+      : db
+          .prepare('SELECT id FROM terminals WHERE revoked_at IS NULL ORDER BY created_at ASC LIMIT 1')
+          .get()
+  ) as { id: string } | undefined;
+
   const user = db
-    .prepare("SELECT id FROM users WHERE active = 1 ORDER BY CASE role WHEN 'admin' THEN 0 ELSE 1 END, created_at ASC LIMIT 1")
+    .prepare(
+      "SELECT id FROM users WHERE active = 1 ORDER BY CASE role WHEN 'admin' THEN 0 ELSE 1 END, created_at ASC LIMIT 1",
+    )
     .get() as { id: string } | undefined;
 
   if (!terminal || !user) {

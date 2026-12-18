@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, WifiOff } from 'lucide-react';
-import { initApiClient } from './lib/api';
+import { getApiClient, initApiClient } from './lib/api';
 import { useAppStore } from './stores/app-store';
 import { AppShell } from './components/ui/AppShell';
 import { Card } from './components/ui/Card';
@@ -54,6 +54,21 @@ export function App() {
       active = false;
     };
   }, [setConnectionLost, setMeta]);
+
+  // Automatic reconnect retry loop when connection to server is lost
+  useEffect(() => {
+    if (!connectionLost) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const client = getApiClient();
+        await client.health();
+        setConnectionLost(false);
+      } catch {
+        // Keep blocking sales until connection returns
+      }
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [connectionLost, setConnectionLost]);
 
   if (connectionLost) {
     return (

@@ -8,6 +8,8 @@ export interface LocalConfig {
   apiPort: number;
   serverUrl: string | null;
   localToken: string;
+  clientToken: string | null;
+  terminalCode: string | null;
   autoStart: boolean;
 }
 
@@ -27,6 +29,8 @@ export function loadLocalConfig(userDataDir: string): LocalConfig {
         apiPort: raw.apiPort ?? DEFAULT_PORT,
         serverUrl: raw.serverUrl ?? null,
         localToken: raw.localToken ?? generateToken(),
+        clientToken: raw.clientToken ?? null,
+        terminalCode: raw.terminalCode ?? null,
         autoStart: raw.autoStart ?? false,
       };
     } catch {
@@ -38,6 +42,8 @@ export function loadLocalConfig(userDataDir: string): LocalConfig {
     apiPort: DEFAULT_PORT,
     serverUrl: null,
     localToken: generateToken(),
+    clientToken: null,
+    terminalCode: 'C1',
     autoStart: false,
   };
   saveLocalConfig(userDataDir, config);

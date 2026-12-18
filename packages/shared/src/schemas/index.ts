@@ -537,6 +537,28 @@ export const StoreProfileSchema = z.object({
 });
 export type StoreProfile = z.infer<typeof StoreProfileSchema>;
 
+// ─── Multi-caja Pairing & Terminals ───────────────────────────────────────────
+
+export const PairingCodeResponseSchema = z.object({
+  code: z.string(),
+  expiresAt: z.string(),
+  lanAddresses: z.array(z.string()),
+  port: z.number().int().positive(),
+});
+export type PairingCodeResponse = z.infer<typeof PairingCodeResponseSchema>;
+
+export const PairingClaimRequestSchema = z.object({
+  code: z.string().trim().regex(/^\d{6}$/, 'El código debe tener 6 dígitos'),
+  terminalName: z.string().trim().min(1, 'El nombre de la caja es obligatorio').max(60),
+});
+export type PairingClaimRequest = z.infer<typeof PairingClaimRequestSchema>;
+
+export const PairingClaimResponseSchema = z.object({
+  token: z.string().min(1),
+  terminal: TerminalSchema,
+});
+export type PairingClaimResponse = z.infer<typeof PairingClaimResponseSchema>;
+
 // ─── Data Import Wizard ───────────────────────────────────────────────────────
 
 export const ImportEntitySchema = z.enum(['productos', 'clientes', 'ventas']);

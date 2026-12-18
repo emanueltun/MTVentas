@@ -18,6 +18,7 @@ export function SetupWizard({ onCompleted }: SetupWizardProps) {
   const [adminName, setAdminName] = useState('');
   const [adminPin, setAdminPin] = useState('');
   const [serverUrl, setServerUrl] = useState('http://192.168.1.10:47831');
+  const [pairingCode, setPairingCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -50,16 +51,52 @@ export function SetupWizard({ onCompleted }: SetupWizardProps) {
   async function handleClientSave(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!serverUrl.startsWith('http://') && !serverUrl.startsWith('https://')) {
+    const cleanUrl = serverUrl.trim().replace(/\/+$/, '');
+    if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
       setError('Ingresa una dirección válida (ej. http://192.168.1.10:47831)');
       return;
     }
-    if (window.mostrador) {
-      await window.mostrador.saveClientConfig(serverUrl);
+    if (!/^\d{6}$/.test(pairingCode.trim())) {
+      setError('Ingresa el código de emparejamiento de 6 dígitos que muestra el servidor');
+      return;
     }
-    setError(
-      'Modo cliente guardado. El emparejamiento por código en red local se habilita en la Fase 7.',
-    );
+    setSaving(true);
+    try {
+      const resp = await fetch(`${cleanUrl}/api/pairing/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: pairingCode.trim(),
+          terminalName: terminalName.trim() || 'Caja Cliente',
+        }),
+      });
+      if (!resp.ok) {
+        const body = (await resp.json().catch(() => ({}))) as { message?: string };
+        throw new Error(body.message ?? 'Código inválido o servidor inaccesible');
+      }
+      const data = (await resp.json()) as {
+        token: string;
+        terminal: { code: string; name: string };
+      };
+      if (window.mostrador) {
+        await window.mostrador.saveClientConfig({
+          serverUrl: cleanUrl,
+          clientToken: data.token,
+          terminalCode: data.terminal.code,
+        });
+      }
+      onCompleted({
+        setupCompleted: true,
+        mode: 'client',
+        storeName: 'Mostrador',
+        terminalCode: data.terminal.code,
+        terminalName: data.terminal.name,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo emparejar con el servidor');
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -180,14 +217,45 @@ export function SetupWizard({ onCompleted }: SetupWizardProps) {
               </span>
               <input
                 type="text"
+                required
                 value={serverUrl}
                 onChange={(e) => setServerUrl(e.target.value)}
                 placeholder="http://192.168.1.10:47831"
                 className="min-h-[48px] px-gutter-md rounded border border-outline-variant bg-surface-container-lowest text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
               />
             </label>
+            <div className="grid grid-cols-2 gap-gutter-md">
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-md text-on-surface">
+                  Nombre de esta caja
+                </span>
+                <input
+                  type="text"
+                  required
+                  value={terminalName}
+                  onChange={(e) => setTerminalName(e.target.value)}
+                  placeholder="Ej. Caja 2"
+                  className="min-h-[44px] px-3 rounded border border-outline-variant text-body-md focus:border-primary focus:outline-none"
+                />
+              </label>
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-md text-on-surface">
+                  Código de 6 dígitos
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  maxLength={6}
+                  value={pairingCode}
+                  onChange={(e) => setPairingCode(e.target.value.replace(/\D/g, ''))}
+                  placeholder="123456"
+                  className="min-h-[44px] px-3 rounded border border-outline-variant text-body-md tabular-nums focus:border-primary focus:outline-none"
+                />
+              </label>
+            </div>
             {error && (
-              <p className="rounded bg-warning-container text-on-warning-container px-gutter-md py-2 font-label text-label-sm">
+              <p className="rounded bg-error-container text-on-error-container px-gutter-md py-2 font-label text-label-sm">
                 {error}
               </p>
             )}
@@ -195,8 +263,8 @@ export function SetupWizard({ onCompleted }: SetupWizardProps) {
               <Button variant="secondary" onClick={() => setStep('multi-role')}>
                 Volver
               </Button>
-              <Button variant="primary" type="submit">
-                Guardar servidor
+              <Button variant="primary" type="submit" disabled={saving}>
+                {saving ? 'Emparejando...' : 'Conectar caja'}
               </Button>
             </div>
           </form>

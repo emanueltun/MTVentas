@@ -30,6 +30,9 @@ import type {
   ImportPreviewRequest,
   ImportPreviewResponse,
   InventoryMovement,
+  PairingClaimRequest,
+  PairingClaimResponse,
+  PairingCodeResponse,
   Product,
   ProductCreate,
   ProductListQuery,
@@ -41,6 +44,7 @@ import type {
   SetupStatus,
   ShoppingListResponse,
   StoreProfile,
+  Terminal,
 } from './schemas/index.js';
 import {
   CashMovementSchema,
@@ -58,6 +62,8 @@ import {
   ImportPresetSchema,
   ImportPreviewResponseSchema,
   InventoryMovementSchema,
+  PairingClaimResponseSchema,
+  PairingCodeResponseSchema,
   ProductListResponseSchema,
   ProductSchema,
   ReportSummarySchema,
@@ -65,6 +71,7 @@ import {
   SetupStatusSchema,
   ShoppingListResponseSchema,
   StoreProfileSchema,
+  TerminalSchema,
 } from './schemas/index.js';
 import { z } from 'zod';
 
@@ -465,6 +472,33 @@ export class MostradorApiClient {
       '/api/settings/store-profile',
       { method: 'PUT', body: JSON.stringify(payload) },
       (d) => StoreProfileSchema.parse(d),
+    );
+  }
+
+  // ── Multi-caja Terminals & Pairing ──────────────────────────────────────────
+  listTerminals(): Promise<Terminal[]> {
+    return this.request('/api/terminals', { method: 'GET' }, (d) =>
+      z.array(TerminalSchema).parse(d),
+    );
+  }
+
+  generatePairingCode(): Promise<PairingCodeResponse> {
+    return this.request('/api/terminals/pairing-code', { method: 'POST' }, (d) =>
+      PairingCodeResponseSchema.parse(d),
+    );
+  }
+
+  claimPairingCode(payload: PairingClaimRequest): Promise<PairingClaimResponse> {
+    return this.request(
+      '/api/pairing/claim',
+      { method: 'POST', body: JSON.stringify(payload) },
+      (d) => PairingClaimResponseSchema.parse(d),
+    );
+  }
+
+  revokeTerminal(id: string): Promise<Terminal> {
+    return this.request(`/api/terminals/${encodeURIComponent(id)}/revoke`, { method: 'POST' }, (d) =>
+      TerminalSchema.parse(d),
     );
   }
 
