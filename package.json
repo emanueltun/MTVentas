@@ -15,7 +15,9 @@
     "test": "npm --workspace=@mtventas/shared run test && npm --workspace=@mtventas/desktop run test",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "package:win": "npm run build && npm --workspace=@mtventas/desktop run package:win",
+    "package:win:msi": "npm run build && npm --workspace=@mtventas/desktop run package:win:msi"
   },
   "devDependencies": {
     "@eslint/js": "^9.18.0",

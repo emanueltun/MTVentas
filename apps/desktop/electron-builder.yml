@@ -6,15 +6,33 @@ files:
   - dist/**/*
   - dist-electron/**/*
   - package.json
+asarUnpack:
+  - '**/*.node'
+  - '**/node_modules/better-sqlite3/**'
+npmRebuild: true
 win:
   target:
-    - nsis
+    - target: nsis
+      arch:
+        - x64
+    - target: msi
+      arch:
+        - x64
+  artifactName: '${productName}-Setup-${version}-${arch}.${ext}'
 nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
+  runAfterFinish: true
+msi:
+  oneClick: false
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  runAfterFinish: true
+  warningsAsErrors: false
 mac:
   target:
     - dmg

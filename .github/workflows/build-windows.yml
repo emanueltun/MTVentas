@@ -1,0 +1,59 @@
+name: Build Windows Installer (MSI & NSIS)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared and desktop bundles
+        run: npm run build
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run unit and API tests
+        run: npm run test
+
+      - name: Rebuild better-sqlite3 for Electron (Windows x64)
+        run: npm --workspace=@mtventas/desktop run rebuild:native
+
+      - name: Package Windows NSIS (.exe) and MSI (.msi)
+        run: npm --workspace=@mtventas/desktop run package:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: mostrador-windows-installers
+          if-no-files-found: error
+          path: |
+            apps/desktop/release/*.msi
+            apps/desktop/release/*.exe
+            !apps/desktop/release/__uninstaller*
+          retention-days: 30

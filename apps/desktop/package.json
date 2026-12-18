@@ -10,7 +10,9 @@
     "build:electron": "node scripts/build-electron.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "test": "vitest run",
-    "rebuild:native": "electron-rebuild -f -w better-sqlite3"
+    "rebuild:native": "electron-rebuild -f -w better-sqlite3",
+    "package:win": "electron-builder --win nsis msi --x64 --publish never",
+    "package:win:msi": "electron-builder --win msi --x64 --publish never"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.1",
