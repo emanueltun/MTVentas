@@ -337,6 +337,56 @@ export const CashMovementSchema = z.object({
 });
 export type CashMovement = z.infer<typeof CashMovementSchema>;
 
+export const ExpenseCreateSchema = z.object({
+  cashSessionId: z.string().uuid(),
+  amountCents: z.number().int().positive('El monto del gasto debe ser mayor a cero'),
+  category: z.string().trim().min(1).max(60).default('General'),
+  reason: z.string().trim().min(1, 'Describe el motivo del gasto').max(200),
+});
+export type ExpenseCreate = z.infer<typeof ExpenseCreateSchema>;
+
+export const ExpenseSchema = z.object({
+  id: z.string().uuid(),
+  cashSessionId: z.string().uuid(),
+  amountCents: z.number().int().positive(),
+  category: z.string(),
+  reason: z.string(),
+  createdAt: z.string(),
+});
+export type Expense = z.infer<typeof ExpenseSchema>;
+
+export const CashSessionSummarySchema = z.object({
+  session: CashSessionSchema,
+  salesCount: z.number().int().nonnegative(),
+  openingFloatCents: z.number().int().nonnegative(),
+  cashSalesCents: z.number().int().nonnegative(),
+  cardSalesCents: z.number().int().nonnegative(),
+  transferSalesCents: z.number().int().nonnegative(),
+  fiadoSalesCents: z.number().int().nonnegative(),
+  cashAbonosCents: z.number().int().nonnegative(),
+  nonCashAbonosCents: z.number().int().nonnegative(),
+  ingresosCents: z.number().int().nonnegative(),
+  retirosCents: z.number().int().nonnegative(),
+  expensesCents: z.number().int().nonnegative(),
+  expectedCashCents: z.number().int(),
+  movements: z.array(CashMovementSchema),
+  expenses: z.array(ExpenseSchema),
+});
+export type CashSessionSummary = z.infer<typeof CashSessionSummarySchema>;
+
+export const CloseCashSessionRequestSchema = z.object({
+  cashSessionId: z.string().uuid(),
+  countedCashCents: z.number().int().nonnegative(),
+  notes: z.string().max(240).nullable().optional(),
+});
+
+export const ClosedCashSessionSchema = CashSessionSchema.extend({
+  countedCashCents: z.number().int().nullable(),
+  expectedCashCents: z.number().int().nullable(),
+  differenceCents: z.number().int().nullable(),
+});
+export type ClosedCashSession = z.infer<typeof ClosedCashSessionSchema>;
+
 // ─── Customer Create (used by Cobro-Fiado quick-create) ──────────────────────
 
 export const CustomerCreateSchema = z.object({

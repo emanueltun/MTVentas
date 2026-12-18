@@ -8,6 +8,7 @@ import { Badge } from './components/ui/Badge';
 import { SetupWizard } from './features/setup/SetupWizard';
 import { SalesPage } from './features/sales/SalesPage';
 import { ProductsPage } from './features/products/ProductsPage';
+import { CashPage } from './features/cash/CashPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 
 const ROUTE_TITLES = {
@@ -146,6 +147,8 @@ export function App() {
     >
       {activeRoute === 'venta' ? (
         <SalesPage />
+      ) : activeRoute === 'caja' ? (
+        <CashPage />
       ) : activeRoute === 'productos' ? (
         <ProductsPage />
       ) : activeRoute === 'configuracion' ? (

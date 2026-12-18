@@ -1,14 +1,18 @@
 import type {
   ApiErrorBody,
   CashMovement,
+  CashSessionSummary,
   Category,
   CategoryCreate,
   CategoryUpdate,
   CashSession,
+  ClosedCashSession,
   CompleteSetupRequest,
   CreateSaleRequest,
   Customer,
   CustomerCreate,
+  Expense,
+  ExpenseCreate,
   HealthResponse,
   HeldSale,
   HeldSaleCreate,
@@ -31,8 +35,11 @@ import type {
 import {
   CashMovementSchema,
   CashSessionSchema,
+  CashSessionSummarySchema,
   CategorySchema,
+  ClosedCashSessionSchema,
   CustomerSchema,
+  ExpenseSchema,
   HealthResponseSchema,
   HeldSaleSchema,
   ImportBatchSchema,
@@ -337,6 +344,36 @@ export class MostradorApiClient {
       '/api/cash-movements',
       { method: 'POST', body: JSON.stringify(payload) },
       (d) => CashMovementSchema.parse(d),
+    );
+  }
+
+  getCashSessionSummary(): Promise<CashSessionSummary | null> {
+    return this.request('/api/cash-sessions/current/summary', { method: 'GET' }, (d) =>
+      d === null ? null : CashSessionSummarySchema.parse(d),
+    );
+  }
+
+  closeCashSession(payload: {
+    cashSessionId: string;
+    countedCashCents: number;
+    notes?: string | null;
+  }): Promise<ClosedCashSession> {
+    return this.request(
+      '/api/cash-sessions/close',
+      { method: 'POST', body: JSON.stringify(payload) },
+      (d) => ClosedCashSessionSchema.parse(d),
+    );
+  }
+
+  listCashSessionHistory(): Promise<ClosedCashSession[]> {
+    return this.request('/api/cash-sessions/history', { method: 'GET' }, (d) =>
+      z.array(ClosedCashSessionSchema).parse(d),
+    );
+  }
+
+  createExpense(payload: ExpenseCreate): Promise<Expense> {
+    return this.request('/api/expenses', { method: 'POST', body: JSON.stringify(payload) }, (d) =>
+      ExpenseSchema.parse(d),
     );
   }
 
