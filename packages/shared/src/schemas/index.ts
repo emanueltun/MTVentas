@@ -559,6 +559,54 @@ export const PairingClaimResponseSchema = z.object({
 });
 export type PairingClaimResponse = z.infer<typeof PairingClaimResponseSchema>;
 
+// ─── Users & PIN Auth ─────────────────────────────────────────────────────────
+
+export const UserCreateSchema = z.object({
+  name: z.string().trim().min(1, 'El nombre es obligatorio').max(80),
+  pin: z.string().trim().regex(/^\d{4,6}$/, 'El PIN debe tener entre 4 y 6 dígitos'),
+  role: UserRoleSchema,
+});
+export type UserCreate = z.infer<typeof UserCreateSchema>;
+
+export const UserUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+  pin: z.string().trim().regex(/^\d{4,6}$/).optional(),
+  role: UserRoleSchema.optional(),
+  active: z.boolean().optional(),
+});
+export type UserUpdate = z.infer<typeof UserUpdateSchema>;
+
+export const PinLoginRequestSchema = z.object({
+  pin: z.string().trim().regex(/^\d{4,6}$/, 'PIN inválido'),
+});
+export type PinLoginRequest = z.infer<typeof PinLoginRequestSchema>;
+
+// ─── Backups ──────────────────────────────────────────────────────────────────
+
+export const BackupConfigSchema = z.object({
+  enabled: z.boolean().default(true),
+  keepLast: z.number().int().min(1).max(100).default(10),
+  directory: z.string().trim().max(400).default(''),
+});
+export type BackupConfig = z.infer<typeof BackupConfigSchema>;
+
+export const BackupFileSchema = z.object({
+  filename: z.string(),
+  sizeBytes: z.number().int().nonnegative(),
+  encrypted: z.boolean(),
+  createdAt: z.string(),
+});
+export type BackupFile = z.infer<typeof BackupFileSchema>;
+
+export const RunBackupRequestSchema = z.object({
+  passphrase: z.string().min(4, 'La contraseña debe tener al menos 4 caracteres').optional(),
+});
+
+export const RestoreBackupRequestSchema = z.object({
+  filename: z.string().min(1),
+  passphrase: z.string().optional(),
+});
+
 // ─── Data Import Wizard ───────────────────────────────────────────────────────
 
 export const ImportEntitySchema = z.enum(['productos', 'clientes', 'ventas']);

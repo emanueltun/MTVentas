@@ -23,6 +23,8 @@ import { registerReportRoutes } from './modules/reports/routes.js';
 import { registerSaleRoutes } from './modules/sales/routes.js';
 import { registerSettingsRoutes } from './modules/settings/routes.js';
 import { registerTerminalRoutes } from './modules/terminals/routes.js';
+import { registerUserRoutes } from './modules/users/routes.js';
+import { registerBackupRoutes } from './modules/backups/routes.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -250,6 +252,8 @@ export async function createServer(options: ServerOptions): Promise<FastifyInsta
   registerSaleRoutes(app, db);
   registerSettingsRoutes(app, db);
   registerTerminalRoutes(app, db, port);
+  registerUserRoutes(app, db);
+  registerBackupRoutes(app, db, backupsDir);
 
   return app;
 }

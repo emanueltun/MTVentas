@@ -5,6 +5,8 @@ import { Badge } from '../../components/ui/Badge';
 import { ImportWizard } from './ImportWizard';
 import { StoreAndTicketSettings } from './StoreAndTicketSettings';
 import { TerminalsSettings } from './TerminalsSettings';
+import { BackupsSettings } from './BackupsSettings';
+import { UsersSettings } from './UsersSettings';
 
 type SettingsTab = 'importar' | 'tienda' | 'ticket' | 'cajas' | 'respaldos' | 'usuarios';
 
@@ -56,6 +58,10 @@ export function SettingsPage() {
         <StoreAndTicketSettings />
       ) : tab === 'cajas' ? (
         <TerminalsSettings />
+      ) : tab === 'respaldos' ? (
+        <BackupsSettings />
+      ) : tab === 'usuarios' ? (
+        <UsersSettings />
       ) : (
         <Card className="max-w-2xl flex flex-col gap-gutter-sm">
           <div className="flex items-center justify-between">

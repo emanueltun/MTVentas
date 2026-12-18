@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   BarChart3,
   Clock,
@@ -15,6 +15,7 @@ import {
   Warehouse,
 } from 'lucide-react';
 import { useAppStore, type NavRoute } from '../../stores/app-store';
+import { PinLoginModal } from '../../features/auth/PinLoginModal';
 import { Badge } from './Badge';
 
 const NAV_ITEMS: Array<{ id: NavRoute; label: string; icon: typeof ShoppingCart }> = [
@@ -34,8 +35,17 @@ export function AppShell({
   children: ReactNode;
   footer?: ReactNode;
 }) {
-  const { activeRoute, setActiveRoute, sidebarCollapsed, toggleSidebar, storeName, terminalCode } =
-    useAppStore();
+  const {
+    activeRoute,
+    setActiveRoute,
+    sidebarCollapsed,
+    toggleSidebar,
+    storeName,
+    terminalCode,
+    activeUserName,
+    setMeta,
+  } = useAppStore();
+  const [pinOpen, setPinOpen] = useState(false);
 
   const nowFormatted = new Intl.DateTimeFormat('es-MX', {
     day: '2-digit',
@@ -125,10 +135,15 @@ export function AppShell({
             <Badge variant="neutral">Caja {terminalCode}</Badge>
           </div>
           <div className="flex items-center gap-gutter-lg shrink-0 text-on-surface-variant">
-            <div className="flex items-center gap-gutter-xs">
+            <button
+              type="button"
+              onClick={() => setPinOpen(true)}
+              className="flex items-center gap-gutter-xs hover:text-primary transition-colors"
+              title="Cambiar usuario con PIN"
+            >
               <User className="w-5 h-5" aria-hidden="true" />
-              <span className="font-body text-body-md">Administrador</span>
-            </div>
+              <span className="font-body text-body-md">{activeUserName}</span>
+            </button>
             <div className="flex items-center gap-gutter-xs tabular-nums">
               <Clock className="w-5 h-5" aria-hidden="true" />
               <span className="font-body text-body-md">{nowFormatted}</span>
@@ -137,6 +152,16 @@ export function AppShell({
         </header>
 
         <main className="flex-1 overflow-auto p-gutter-md">{children}</main>
+
+        {pinOpen && (
+          <PinLoginModal
+            onSuccess={(user) => {
+              setMeta({ activeUserName: user.name, activeUserRole: user.role });
+              setPinOpen(false);
+            }}
+            onClose={() => setPinOpen(false)}
+          />
+        )}
 
         {footer && (
           <footer className="h-11 shrink-0 bg-surface-container-lowest border-t border-outline-variant px-gutter-lg flex items-center justify-between text-on-surface-variant font-label text-label-sm">

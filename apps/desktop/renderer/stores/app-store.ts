@@ -17,6 +17,8 @@ interface AppState {
   storeName: string;
   terminalCode: string;
   terminalName: string;
+  activeUserName: string;
+  activeUserRole: 'admin' | 'cajero';
   connectionLost: boolean;
   setActiveRoute: (route: NavRoute) => void;
   toggleSidebar: () => void;
@@ -25,6 +27,8 @@ interface AppState {
     storeName?: string;
     terminalCode?: string;
     terminalName?: string;
+    activeUserName?: string;
+    activeUserRole?: 'admin' | 'cajero';
   }) => void;
   setConnectionLost: (lost: boolean) => void;
 }
@@ -36,6 +40,8 @@ export const useAppStore = create<AppState>((set) => ({
   storeName: 'Mostrador',
   terminalCode: 'C1',
   terminalName: 'Caja Principal',
+  activeUserName: 'Administrador',
+  activeUserRole: 'admin',
   connectionLost: false,
   setActiveRoute: (activeRoute) => set({ activeRoute }),
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),

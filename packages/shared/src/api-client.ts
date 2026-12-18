@@ -1,5 +1,7 @@
 import type {
   ApiErrorBody,
+  BackupConfig,
+  BackupFile,
   CashMovement,
   CashSessionSummary,
   Category,
@@ -45,8 +47,13 @@ import type {
   ShoppingListResponse,
   StoreProfile,
   Terminal,
+  UserCreate,
+  UserSummary,
+  UserUpdate,
 } from './schemas/index.js';
 import {
+  BackupConfigSchema,
+  BackupFileSchema,
   CashMovementSchema,
   CashSessionSchema,
   CashSessionSummarySchema,
@@ -72,6 +79,7 @@ import {
   ShoppingListResponseSchema,
   StoreProfileSchema,
   TerminalSchema,
+  UserSummarySchema,
 } from './schemas/index.js';
 import { z } from 'zod';
 
@@ -582,5 +590,73 @@ export class MostradorApiClient {
     if (query.terminalId) qs.set('terminalId', query.terminalId);
     if (query.userId) qs.set('userId', query.userId);
     return this.downloadBlob(`/api/reports/export?${qs.toString()}`);
+  }
+
+  // ── Users & PIN Auth ────────────────────────────────────────────────────────
+  listUsers(): Promise<UserSummary[]> {
+    return this.request('/api/users', { method: 'GET' }, (d) =>
+      z.array(UserSummarySchema).parse(d),
+    );
+  }
+
+  createUser(payload: UserCreate): Promise<UserSummary> {
+    return this.request('/api/users', { method: 'POST', body: JSON.stringify(payload) }, (d) =>
+      UserSummarySchema.parse(d),
+    );
+  }
+
+  updateUser(id: string, payload: UserUpdate): Promise<UserSummary> {
+    return this.request(
+      `/api/users/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      (d) => UserSummarySchema.parse(d),
+    );
+  }
+
+  pinLogin(pin: string): Promise<UserSummary> {
+    return this.request(
+      '/api/auth/pin-login',
+      { method: 'POST', body: JSON.stringify({ pin }) },
+      (d) => UserSummarySchema.parse(d),
+    );
+  }
+
+  // ── Backups ─────────────────────────────────────────────────────────────────
+  getBackupConfig(): Promise<BackupConfig> {
+    return this.request('/api/backups/config', { method: 'GET' }, (d) =>
+      BackupConfigSchema.parse(d),
+    );
+  }
+
+  updateBackupConfig(payload: BackupConfig): Promise<BackupConfig> {
+    return this.request(
+      '/api/backups/config',
+      { method: 'PUT', body: JSON.stringify(payload) },
+      (d) => BackupConfigSchema.parse(d),
+    );
+  }
+
+  listBackups(): Promise<BackupFile[]> {
+    return this.request('/api/backups', { method: 'GET' }, (d) =>
+      z.array(BackupFileSchema).parse(d),
+    );
+  }
+
+  runBackup(passphrase?: string): Promise<BackupFile> {
+    return this.request(
+      '/api/backups/run',
+      { method: 'POST', body: JSON.stringify(passphrase ? { passphrase } : {}) },
+      (d) => BackupFileSchema.parse(d),
+    );
+  }
+
+  restoreBackup(
+    filename: string,
+    passphrase?: string,
+  ): Promise<{ ok: boolean; safetyBackup: string }> {
+    return this.request('/api/backups/restore', {
+      method: 'POST',
+      body: JSON.stringify({ filename, ...(passphrase ? { passphrase } : {}) }),
+    });
   }
 }
