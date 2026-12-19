@@ -28,6 +28,7 @@ import {
   type SaleResponse,
 } from '@mtventas/shared';
 import { getApiClient } from '../../lib/api';
+import { useAppStore } from '../../stores/app-store';
 import { getCartTotals, useCartStore } from '../../stores/cart-store';
 import { Button } from '../../components/ui/Button';
 import { AperturaTurnoView } from './AperturaTurnoView';
@@ -56,6 +57,7 @@ type ActiveModal =
 
 export function SalesPage() {
   const qc = useQueryClient();
+  const isAdmin = useAppStore((s) => s.activeUserRole === 'admin');
   const barcodeRef = useRef<HTMLInputElement>(null);
   const [barcodeInput, setBarcodeInput] = useState('');
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -752,15 +754,17 @@ export function SalesPage() {
               >
                 Vender esta vez
               </Button>
-              <Button
-                variant="secondary"
-                disabled={enablingNoStock}
-                onClick={() => void handleEnableAlwaysAndAdd()}
-              >
-                {enablingNoStock
-                  ? 'Guardando...'
-                  : 'Permitir siempre en este artículo y vender'}
-              </Button>
+              {isAdmin && (
+                <Button
+                  variant="secondary"
+                  disabled={enablingNoStock}
+                  onClick={() => void handleEnableAlwaysAndAdd()}
+                >
+                  {enablingNoStock
+                    ? 'Guardando...'
+                    : 'Permitir siempre en este artículo y vender'}
+                </Button>
+              )}
               <Button
                 variant="secondary"
                 className="border-transparent text-on-surface-variant"

@@ -32,7 +32,7 @@ export function registerHeldSaleRoutes(app: FastifyInstance, db: Database.Databa
   const typed = app.withTypeProvider<ZodTypeProvider>();
 
   typed.get('/api/held-sales', async (req) => {
-    const actor = resolveActiveActor(db, req.terminalId);
+    const actor = resolveActiveActor(db, req.terminalId, req.userId);
     const rows = db
       .prepare('SELECT * FROM held_sales WHERE terminal_id = ? ORDER BY created_at DESC')
       .all(actor.terminalId) as HeldSaleRow[];
@@ -43,7 +43,7 @@ export function registerHeldSaleRoutes(app: FastifyInstance, db: Database.Databa
     '/api/held-sales',
     { schema: { body: HeldSaleCreateSchema } },
     async (req, reply) => {
-      const actor = resolveActiveActor(db, req.terminalId);
+      const actor = resolveActiveActor(db, req.terminalId, req.userId);
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
       db.prepare(

@@ -192,7 +192,7 @@ export function registerCashSessionRoutes(app: FastifyInstance, db: Database.Dat
   const typed = app.withTypeProvider<ZodTypeProvider>();
 
   typed.get('/api/cash-sessions/current', async (req) => {
-    const actor = resolveActiveActor(db, req.terminalId);
+    const actor = resolveActiveActor(db, req.terminalId, req.userId);
     const row = db
       .prepare(
         `${SELECT_SESSION_SQL} WHERE cs.terminal_id = ? AND cs.closed_at IS NULL ORDER BY cs.opened_at DESC LIMIT 1`,
@@ -203,7 +203,7 @@ export function registerCashSessionRoutes(app: FastifyInstance, db: Database.Dat
   });
 
   typed.get('/api/cash-sessions/current/summary', async (req) => {
-    const actor = resolveActiveActor(db, req.terminalId);
+    const actor = resolveActiveActor(db, req.terminalId, req.userId);
     const row = db
       .prepare(
         `${SELECT_SESSION_SQL} WHERE cs.terminal_id = ? AND cs.closed_at IS NULL ORDER BY cs.opened_at DESC LIMIT 1`,
@@ -214,7 +214,7 @@ export function registerCashSessionRoutes(app: FastifyInstance, db: Database.Dat
   });
 
   typed.get('/api/cash-sessions/history', async (req) => {
-    const actor = resolveActiveActor(db, req.terminalId);
+    const actor = resolveActiveActor(db, req.terminalId, req.userId);
     const rows = db
       .prepare(
         `${SELECT_SESSION_SQL} WHERE cs.terminal_id = ? AND cs.closed_at IS NOT NULL ORDER BY cs.closed_at DESC LIMIT 30`,
@@ -227,7 +227,7 @@ export function registerCashSessionRoutes(app: FastifyInstance, db: Database.Dat
     '/api/cash-sessions/open',
     { schema: { body: OpenCashSessionRequestSchema } },
     async (req, reply) => {
-      const actor = resolveActiveActor(db, req.terminalId);
+      const actor = resolveActiveActor(db, req.terminalId, req.userId);
       const existing = db
         .prepare(
           'SELECT id FROM cash_sessions WHERE terminal_id = ? AND closed_at IS NULL LIMIT 1',
@@ -278,7 +278,7 @@ export function registerCashSessionRoutes(app: FastifyInstance, db: Database.Dat
     '/api/cash-sessions/close',
     { schema: { body: CloseCashSessionRequestSchema } },
     async (req, reply) => {
-      const actor = resolveActiveActor(db, req.terminalId);
+      const actor = resolveActiveActor(db, req.terminalId, req.userId);
       const now = new Date().toISOString();
 
       const tx = db.transaction(() => {
@@ -346,7 +346,7 @@ export function registerCashSessionRoutes(app: FastifyInstance, db: Database.Dat
     '/api/cash-movements',
     { schema: { body: CashMovementCreateSchema } },
     async (req, reply) => {
-      const actor = resolveActiveActor(db, req.terminalId);
+      const actor = resolveActiveActor(db, req.terminalId, req.userId);
       const session = db
         .prepare('SELECT id, closed_at FROM cash_sessions WHERE id = ?')
         .get(req.body.cashSessionId) as { id: string; closed_at: string | null } | undefined;
@@ -388,7 +388,7 @@ export function registerCashSessionRoutes(app: FastifyInstance, db: Database.Dat
     '/api/expenses',
     { schema: { body: ExpenseCreateSchema } },
     async (req, reply) => {
-      const actor = resolveActiveActor(db, req.terminalId);
+      const actor = resolveActiveActor(db, req.terminalId, req.userId);
       const session = db
         .prepare('SELECT id, closed_at FROM cash_sessions WHERE id = ?')
         .get(req.body.cashSessionId) as { id: string; closed_at: string | null } | undefined;

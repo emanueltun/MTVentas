@@ -10,6 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatMoney, parseMoneyToCents, type CashSession } from '@mtventas/shared';
 import { getApiClient } from '../../lib/api';
+import { useAppStore } from '../../stores/app-store';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
@@ -19,6 +20,7 @@ const MXN_DENOMS = [1000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
 
 export function CashPage() {
   const qc = useQueryClient();
+  const isAdmin = useAppStore((s) => s.activeUserRole === 'admin');
   const [countedInput, setCountedInput] = useState('');
   const [closeNotes, setCloseNotes] = useState('');
   const [showDenoms, setShowDenoms] = useState(false);
@@ -39,6 +41,7 @@ export function CashPage() {
   const historyQuery = useQuery({
     queryKey: ['cash-session-history'],
     queryFn: () => getApiClient().listCashSessionHistory(),
+    enabled: isAdmin,
   });
 
   const invalidateAll = () => {
@@ -134,7 +137,7 @@ export function CashPage() {
             invalidateAll();
           }}
         />
-        {history.length > 0 && (
+        {isAdmin && history.length > 0 && (
           <Card className="flex flex-col gap-gutter-sm">
             <h2 className="font-headline text-headline-md text-on-surface">
               Cortes anteriores
@@ -475,7 +478,7 @@ export function CashPage() {
       </div>
 
       {/* History */}
-      {history.length > 0 && (
+      {isAdmin && history.length > 0 && (
         <Card className="flex flex-col gap-gutter-sm">
           <h2 className="font-headline text-headline-md text-on-surface">Cortes anteriores</h2>
           <HistoryTable rows={history} />

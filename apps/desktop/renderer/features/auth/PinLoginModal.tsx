@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { KeyRound, X } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
-import type { UserSummary } from '@mtventas/shared';
+import type { PinLoginResponse } from '@mtventas/shared';
 import { getApiClient } from '../../lib/api';
 import { Button } from '../../components/ui/Button';
 
@@ -9,7 +9,7 @@ export function PinLoginModal({
   onSuccess,
   onClose,
 }: {
-  onSuccess: (user: UserSummary) => void;
+  onSuccess: (user: PinLoginResponse) => void;
   onClose: () => void;
 }) {
   const [pin, setPin] = useState('');

@@ -14,18 +14,25 @@ import {
   Wallet,
   Warehouse,
 } from 'lucide-react';
-import { useAppStore, type NavRoute } from '../../stores/app-store';
+import { useQueryClient } from '@tanstack/react-query';
+import { getApiClient, getUserSessionToken, setUserSessionToken } from '../../lib/api';
+import { isAdminOnlyRoute, useAppStore, type NavRoute } from '../../stores/app-store';
 import { PinLoginModal } from '../../features/auth/PinLoginModal';
 import { Badge } from './Badge';
 
-const NAV_ITEMS: Array<{ id: NavRoute; label: string; icon: typeof ShoppingCart }> = [
+const NAV_ITEMS: Array<{
+  id: NavRoute;
+  label: string;
+  icon: typeof ShoppingCart;
+  adminOnly?: boolean;
+}> = [
   { id: 'venta', label: 'Venta', icon: ShoppingCart },
   { id: 'clientes', label: 'Clientes', icon: Users },
-  { id: 'productos', label: 'Productos', icon: Package },
-  { id: 'inventario', label: 'Inventario', icon: Warehouse },
+  { id: 'productos', label: 'Productos', icon: Package, adminOnly: true },
+  { id: 'inventario', label: 'Inventario', icon: Warehouse, adminOnly: true },
   { id: 'caja', label: 'Caja', icon: Wallet },
-  { id: 'reportes', label: 'Reportes', icon: BarChart3 },
-  { id: 'configuracion', label: 'Configuración', icon: Settings },
+  { id: 'reportes', label: 'Reportes', icon: BarChart3, adminOnly: true },
+  { id: 'configuracion', label: 'Configuración', icon: Settings, adminOnly: true },
 ];
 
 export function AppShell({
@@ -35,6 +42,7 @@ export function AppShell({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const qc = useQueryClient();
   const {
     activeRoute,
     setActiveRoute,
@@ -43,9 +51,14 @@ export function AppShell({
     storeName,
     terminalCode,
     activeUserName,
+    activeUserRole,
     setMeta,
   } = useAppStore();
   const [pinOpen, setPinOpen] = useState(false);
+
+  const visibleNavItems = NAV_ITEMS.filter(
+    (item) => !item.adminOnly || activeUserRole === 'admin',
+  );
 
   const nowFormatted = new Intl.DateTimeFormat('es-MX', {
     day: '2-digit',
@@ -88,7 +101,7 @@ export function AppShell({
           </div>
 
           <nav aria-label="Navegación principal" className="flex flex-col gap-gutter-xs">
-            {NAV_ITEMS.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeRoute === item.id;
               return (
@@ -143,6 +156,9 @@ export function AppShell({
             >
               <User className="w-5 h-5" aria-hidden="true" />
               <span className="font-body text-body-md">{activeUserName}</span>
+              <Badge variant={activeUserRole === 'admin' ? 'neutral' : 'warning'}>
+                {activeUserRole === 'admin' ? 'Admin' : 'Cajero'}
+              </Badge>
             </button>
             <div className="flex items-center gap-gutter-xs tabular-nums">
               <Clock className="w-5 h-5" aria-hidden="true" />
@@ -156,7 +172,16 @@ export function AppShell({
         {pinOpen && (
           <PinLoginModal
             onSuccess={(user) => {
+              const previousToken = getUserSessionToken();
+              if (previousToken && previousToken !== user.sessionToken) {
+                void getApiClient().logoutUser().catch(() => undefined);
+              }
+              setUserSessionToken(user.sessionToken);
               setMeta({ activeUserName: user.name, activeUserRole: user.role });
+              if (user.role === 'cajero' && isAdminOnlyRoute(activeRoute)) {
+                setActiveRoute('venta');
+              }
+              void qc.invalidateQueries();
               setPinOpen(false);
             }}
             onClose={() => setPinOpen(false)}

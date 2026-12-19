@@ -1,8 +1,36 @@
 import { MostradorApiClient } from '@mtventas/shared';
 import { useAppStore } from '../stores/app-store';
 
+const USER_TOKEN_STORAGE_KEY = 'mostrador.userToken';
+
 let clientInstance: MostradorApiClient | null = null;
 let currentToken: string | null = null;
+let currentUserToken: string | null = readStoredUserToken();
+
+function readStoredUserToken(): string | null {
+  try {
+    return window.sessionStorage.getItem(USER_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function getUserSessionToken(): string | null {
+  return currentUserToken;
+}
+
+export function setUserSessionToken(token: string | null): void {
+  currentUserToken = token;
+  try {
+    if (token) {
+      window.sessionStorage.setItem(USER_TOKEN_STORAGE_KEY, token);
+    } else {
+      window.sessionStorage.removeItem(USER_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
+}
 
 export async function initApiClient(): Promise<MostradorApiClient> {
   if (clientInstance) return clientInstance;
@@ -18,6 +46,7 @@ export async function initApiClient(): Promise<MostradorApiClient> {
   clientInstance = new MostradorApiClient({
     baseUrl,
     getToken: () => currentToken,
+    getUserToken: () => currentUserToken,
     onNetworkError: () => {
       useAppStore.getState().setConnectionLost(true);
     },

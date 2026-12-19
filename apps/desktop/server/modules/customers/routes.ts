@@ -248,7 +248,7 @@ export function registerCustomerRoutes(app: FastifyInstance, db: Database.Databa
       },
     },
     async (req, reply) => {
-      const actor = resolveActiveActor(db);
+      const actor = resolveActiveActor(db, req.terminalId, req.userId);
       const now = new Date().toISOString();
 
       const tx = db.transaction(() => {
@@ -317,7 +317,7 @@ export function registerCustomerRoutes(app: FastifyInstance, db: Database.Databa
       },
     },
     async (req, reply) => {
-      const actor = resolveActiveActor(db);
+      const actor = resolveActiveActor(db, req.terminalId, req.userId);
       const adminId = verifyAdminPin(db, req.body.adminPin);
       if (!adminId) {
         return reply.status(403).send({

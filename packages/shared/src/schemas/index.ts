@@ -584,6 +584,11 @@ export const PinLoginRequestSchema = z.object({
 });
 export type PinLoginRequest = z.infer<typeof PinLoginRequestSchema>;
 
+export const PinLoginResponseSchema = UserSummarySchema.extend({
+  sessionToken: z.string().min(1),
+});
+export type PinLoginResponse = z.infer<typeof PinLoginResponseSchema>;
+
 // ─── Backups ──────────────────────────────────────────────────────────────────
 
 export const BackupConfigSchema = z.object({

@@ -11,6 +11,7 @@ import {
   type UserSummary,
 } from '@mtventas/shared';
 import { hashPin, verifyPin } from '../../lib/crypto.js';
+import { createUserSession, deleteUserSession } from '../../lib/user-sessions.js';
 
 interface UserRow {
   id: string;
@@ -123,7 +124,12 @@ export function registerUserRoutes(app: FastifyInstance, db: Database.Database):
 
       for (const user of users) {
         if (verifyPin(req.body.pin, user.pin_hash)) {
-          return mapUser(user);
+          const sessionToken = createUserSession({
+            id: user.id,
+            role: user.role,
+            name: user.name,
+          });
+          return { ...mapUser(user), sessionToken };
         }
       }
 
@@ -133,4 +139,31 @@ export function registerUserRoutes(app: FastifyInstance, db: Database.Database):
       });
     },
   );
+
+  typed.get('/api/auth/me', async (req, reply) => {
+    if (!req.userId) {
+      return reply.status(401).send({
+        error: 'USER_SESSION_INVALID',
+        message: 'No hay sesión de usuario activa',
+      });
+    }
+    const user = db
+      .prepare('SELECT id, name, pin_hash, role, active, created_at FROM users WHERE id = ? AND active = 1')
+      .get(req.userId) as UserRow | undefined;
+    if (!user) {
+      return reply.status(401).send({
+        error: 'USER_SESSION_INVALID',
+        message: 'Usuario inactivo o no encontrado',
+      });
+    }
+    return mapUser(user);
+  });
+
+  typed.post('/api/auth/logout', async (req) => {
+    const rawHeader = req.headers['x-user-token'];
+    if (typeof rawHeader === 'string' && rawHeader.trim().length > 0) {
+      deleteUserSession(rawHeader.trim());
+    }
+    return { ok: true };
+  });
 }

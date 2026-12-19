@@ -35,6 +35,7 @@ import type {
   PairingClaimRequest,
   PairingClaimResponse,
   PairingCodeResponse,
+  PinLoginResponse,
   Product,
   ProductCreate,
   ProductListQuery,
@@ -71,6 +72,7 @@ import {
   InventoryMovementSchema,
   PairingClaimResponseSchema,
   PairingCodeResponseSchema,
+  PinLoginResponseSchema,
   ProductListResponseSchema,
   ProductSchema,
   ReportSummarySchema,
@@ -105,6 +107,7 @@ export class NetworkConnectionError extends Error {
 export interface ApiClientOptions {
   baseUrl: string;
   getToken?: () => string | null;
+  getUserToken?: () => string | null;
   onNetworkError?: (error: NetworkConnectionError) => void;
   onUnauthorized?: () => void;
   timeoutMs?: number;
@@ -113,6 +116,7 @@ export interface ApiClientOptions {
 export class MostradorApiClient {
   private readonly baseUrl: string;
   private readonly getToken?: () => string | null;
+  private readonly getUserToken?: () => string | null;
   private readonly onNetworkError?: (error: NetworkConnectionError) => void;
   private readonly onUnauthorized?: () => void;
   private readonly timeoutMs: number;
@@ -120,6 +124,7 @@ export class MostradorApiClient {
   constructor(options: ApiClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/+$/, '');
     this.getToken = options.getToken;
+    this.getUserToken = options.getUserToken;
     this.onNetworkError = options.onNetworkError;
     this.onUnauthorized = options.onUnauthorized;
     this.timeoutMs = options.timeoutMs ?? 60_000;
@@ -144,6 +149,10 @@ export class MostradorApiClient {
     const token = this.getToken?.();
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
+    }
+    const userToken = this.getUserToken?.();
+    if (userToken) {
+      headers.set('X-User-Token', userToken);
     }
 
     let response: Response;
@@ -187,6 +196,10 @@ export class MostradorApiClient {
     const token = this.getToken?.();
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
+    }
+    const userToken = this.getUserToken?.();
+    if (userToken) {
+      headers.set('X-User-Token', userToken);
     }
     const response = await fetch(`${this.baseUrl}${path}`, { headers });
     if (!response.ok) {
@@ -613,12 +626,20 @@ export class MostradorApiClient {
     );
   }
 
-  pinLogin(pin: string): Promise<UserSummary> {
+  pinLogin(pin: string): Promise<PinLoginResponse> {
     return this.request(
       '/api/auth/pin-login',
       { method: 'POST', body: JSON.stringify({ pin }) },
-      (d) => UserSummarySchema.parse(d),
+      (d) => PinLoginResponseSchema.parse(d),
     );
+  }
+
+  getCurrentUser(): Promise<UserSummary> {
+    return this.request('/api/auth/me', { method: 'GET' }, (d) => UserSummarySchema.parse(d));
+  }
+
+  logoutUser(): Promise<{ ok: boolean }> {
+    return this.request('/api/auth/logout', { method: 'POST' });
   }
 
   // ── Backups ─────────────────────────────────────────────────────────────────

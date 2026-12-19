@@ -1,10 +1,19 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, WifiOff } from 'lucide-react';
-import { getApiClient, initApiClient } from './lib/api';
-import { useAppStore } from './stores/app-store';
+import { CheckCircle2, ShieldAlert, WifiOff } from 'lucide-react';
+import { ApiClientError } from '@mtventas/shared';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  getApiClient,
+  getUserSessionToken,
+  initApiClient,
+  setUserSessionToken,
+} from './lib/api';
+import { isAdminOnlyRoute, useAppStore } from './stores/app-store';
 import { AppShell } from './components/ui/AppShell';
+import { Button } from './components/ui/Button';
 import { Card } from './components/ui/Card';
 import { Badge } from './components/ui/Badge';
+import { PinLoginModal } from './features/auth/PinLoginModal';
 import { SetupWizard } from './features/setup/SetupWizard';
 import { SalesPage } from './features/sales/SalesPage';
 import { CustomersPage } from './features/customers/CustomersPage';
@@ -25,9 +34,19 @@ const ROUTE_TITLES = {
 } as const;
 
 export function App() {
-  const { activeRoute, connectionLost, setMeta, setConnectionLost, mode } = useAppStore();
+  const qc = useQueryClient();
+  const {
+    activeRoute,
+    activeUserRole,
+    connectionLost,
+    setActiveRoute,
+    setMeta,
+    setConnectionLost,
+    mode,
+  } = useAppStore();
   const [loading, setLoading] = useState(true);
   const [setupCompleted, setSetupCompleted] = useState(false);
+  const [adminPromptOpen, setAdminPromptOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -43,6 +62,19 @@ export function App() {
           terminalCode: status.terminalCode,
           terminalName: status.terminalName,
         });
+        if (status.setupCompleted && getUserSessionToken()) {
+          try {
+            const me = await client.getCurrentUser();
+            if (!active) return;
+            setMeta({ activeUserName: me.name, activeUserRole: me.role });
+          } catch (err) {
+            if (err instanceof ApiClientError && err.status === 401) {
+              setUserSessionToken(null);
+            } else {
+              throw err;
+            }
+          }
+        }
         setConnectionLost(false);
       } catch {
         if (active) setConnectionLost(true);
@@ -163,7 +195,30 @@ export function App() {
         )
       }
     >
-      {activeRoute === 'venta' ? (
+      {isAdminOnlyRoute(activeRoute) && activeUserRole !== 'admin' ? (
+        <div className="max-w-lg mx-auto mt-10">
+          <Card className="flex flex-col items-center text-center gap-gutter-md">
+            <div className="w-12 h-12 rounded-full bg-warning-container text-on-warning-container flex items-center justify-center">
+              <ShieldAlert className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <h1 className="font-headline text-headline-md text-on-surface">Acceso restringido</h1>
+              <p className="font-body text-body-md text-on-surface-variant">
+                El módulo <strong>{ROUTE_TITLES[activeRoute]}</strong> solo está disponible para
+                administradores.
+              </p>
+            </div>
+            <div className="flex gap-gutter-sm">
+              <Button variant="secondary" onClick={() => setActiveRoute('venta')}>
+                Ir a Venta
+              </Button>
+              <Button variant="primary" onClick={() => setAdminPromptOpen(true)}>
+                Entrar como administrador
+              </Button>
+            </div>
+          </Card>
+        </div>
+      ) : activeRoute === 'venta' ? (
         <SalesPage />
       ) : activeRoute === 'clientes' ? (
         <CustomersPage />
@@ -196,6 +251,21 @@ export function App() {
             </p>
           </Card>
         </div>
+      )}
+      {adminPromptOpen && (
+        <PinLoginModal
+          onSuccess={(user) => {
+            const previousToken = getUserSessionToken();
+            if (previousToken && previousToken !== user.sessionToken) {
+              void getApiClient().logoutUser().catch(() => undefined);
+            }
+            setUserSessionToken(user.sessionToken);
+            setMeta({ activeUserName: user.name, activeUserRole: user.role });
+            void qc.invalidateQueries();
+            setAdminPromptOpen(false);
+          }}
+          onClose={() => setAdminPromptOpen(false)}
+        />
       )}
     </AppShell>
   );

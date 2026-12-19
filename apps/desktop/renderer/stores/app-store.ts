@@ -10,6 +10,17 @@ export type NavRoute =
   | 'reportes'
   | 'configuracion';
 
+export const ADMIN_ONLY_ROUTES: ReadonlySet<NavRoute> = new Set<NavRoute>([
+  'productos',
+  'inventario',
+  'reportes',
+  'configuracion',
+]);
+
+export function isAdminOnlyRoute(route: NavRoute): boolean {
+  return ADMIN_ONLY_ROUTES.has(route);
+}
+
 interface AppState {
   activeRoute: NavRoute;
   sidebarCollapsed: boolean;

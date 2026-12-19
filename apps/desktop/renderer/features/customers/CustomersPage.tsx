@@ -8,6 +8,7 @@ import {
   type Customer,
 } from '@mtventas/shared';
 import { getApiClient } from '../../lib/api';
+import { useAppStore } from '../../stores/app-store';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 
@@ -37,6 +38,7 @@ function getCreditStatus(c: Customer): { label: string; variant: 'success' | 'wa
 
 export function CustomersPage() {
   const qc = useQueryClient();
+  const isAdmin = useAppStore((s) => s.activeUserRole === 'admin');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterMode>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -451,9 +453,10 @@ export function CustomersPage() {
               <input
                 type="text"
                 required
+                disabled={!creating && !isAdmin}
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                className="min-h-[42px] px-3 rounded border border-outline-variant text-body-md focus:border-primary focus:outline-none"
+                className="min-h-[42px] px-3 rounded border border-outline-variant text-body-md focus:border-primary focus:outline-none disabled:bg-surface-container-low disabled:text-on-surface-variant"
               />
             </label>
             <div className="grid grid-cols-2 gap-gutter-xs">
@@ -461,9 +464,10 @@ export function CustomersPage() {
                 <span className="font-label text-label-sm">Teléfono</span>
                 <input
                   type="tel"
+                  disabled={!creating && !isAdmin}
                   value={form.phone}
                   onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                  className="min-h-[42px] px-3 rounded border border-outline-variant text-body-md tabular-nums focus:border-primary focus:outline-none"
+                  className="min-h-[42px] px-3 rounded border border-outline-variant text-body-md tabular-nums focus:border-primary focus:outline-none disabled:bg-surface-container-low disabled:text-on-surface-variant"
                 />
               </label>
               <label className="flex flex-col gap-1">
@@ -472,9 +476,10 @@ export function CustomersPage() {
                   type="number"
                   step="50"
                   min="0"
+                  disabled={!creating && !isAdmin}
                   value={form.creditLimit}
                   onChange={(e) => setForm((f) => ({ ...f, creditLimit: e.target.value }))}
-                  className="min-h-[42px] px-3 rounded border border-outline-variant text-body-md tabular-nums focus:border-primary focus:outline-none"
+                  className="min-h-[42px] px-3 rounded border border-outline-variant text-body-md tabular-nums focus:border-primary focus:outline-none disabled:bg-surface-container-low disabled:text-on-surface-variant"
                 />
               </label>
             </div>
@@ -482,27 +487,34 @@ export function CustomersPage() {
               <span className="font-label text-label-sm">Dirección / Referencia</span>
               <input
                 type="text"
+                disabled={!creating && !isAdmin}
                 value={form.address}
                 onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
-                className="min-h-[42px] px-3 rounded border border-outline-variant text-body-md focus:border-primary focus:outline-none"
+                className="min-h-[42px] px-3 rounded border border-outline-variant text-body-md focus:border-primary focus:outline-none disabled:bg-surface-container-low disabled:text-on-surface-variant"
               />
             </label>
 
-            <div className="flex gap-gutter-xs pt-1">
-              <Button variant="primary" type="submit" disabled={saveMut.isPending} className="flex-1">
-                {creating ? 'Crear cliente' : 'Guardar cambios'}
-              </Button>
-              {!creating && selectedId && (
-                <Button
-                  variant="destructive"
-                  aria-label="Desactivar cliente"
-                  onClick={() => deactivateMut.mutate(selectedId)}
-                  className="px-3"
-                >
-                  <UserMinus className="w-5 h-5" aria-hidden="true" />
+            {creating || isAdmin ? (
+              <div className="flex gap-gutter-xs pt-1">
+                <Button variant="primary" type="submit" disabled={saveMut.isPending} className="flex-1">
+                  {creating ? 'Crear cliente' : 'Guardar cambios'}
                 </Button>
-              )}
-            </div>
+                {!creating && selectedId && isAdmin && (
+                  <Button
+                    variant="destructive"
+                    aria-label="Desactivar cliente"
+                    onClick={() => deactivateMut.mutate(selectedId)}
+                    className="px-3"
+                  >
+                    <UserMinus className="w-5 h-5" aria-hidden="true" />
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <p className="rounded bg-surface-container-low border border-outline-variant px-3 py-2 font-label text-label-sm text-on-surface-variant">
+                Solo un administrador puede editar o desactivar clientes.
+              </p>
+            )}
           </form>
 
           {/* Account Statement (Estado de cuenta) */}

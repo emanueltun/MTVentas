@@ -10,8 +10,11 @@ import crypto from 'node:crypto';
 import {
   CompleteSetupRequestSchema,
   type AppMode,
+  type UserRole,
 } from '@mtventas/shared';
 import { hashPin, hashToken } from './lib/crypto.js';
+import { isAllowedForCashier } from './lib/rbac.js';
+import { deleteUserSession, getUserSession } from './lib/user-sessions.js';
 import { registerCategoryRoutes } from './modules/categories/routes.js';
 import { registerProductRoutes } from './modules/products/routes.js';
 import { registerImportRoutes } from './modules/imports/routes.js';
@@ -29,6 +32,8 @@ import { registerBackupRoutes } from './modules/backups/routes.js';
 declare module 'fastify' {
   interface FastifyRequest {
     terminalId?: string;
+    userId?: string;
+    userRole?: UserRole;
   }
 }
 
@@ -99,8 +104,9 @@ export async function createServer(options: ServerOptions): Promise<FastifyInsta
     });
   });
 
-  // Auth readiness hook for multicaja server mode
-  app.addHook('preHandler', async (req, reply) => {
+  // Auth & RBAC hook — runs in onRequest so unauthorized/forbidden requests
+  // are rejected before body parsing or schema validation.
+  app.addHook('onRequest', async (req, reply) => {
     const publicPaths = ['/api/health', '/api/setup/status', '/api/setup/complete', '/api/pairing/claim'];
     const path = req.url.split('?')[0] ?? req.url;
     if (publicPaths.includes(path)) return;
@@ -116,36 +122,76 @@ export async function createServer(options: ServerOptions): Promise<FastifyInsta
           message: 'Token local inválido',
         });
       }
+    } else if (!(localToken && token === localToken)) {
+      if (!token) {
+        return reply.status(401).send({
+          error: 'UNAUTHORIZED',
+          message: 'Se requiere autenticación de terminal',
+        });
+      }
+      const hashed = hashToken(token);
+      const terminal = db
+        .prepare('SELECT id, revoked_at FROM terminals WHERE token_hash = ?')
+        .get(hashed) as { id: string; revoked_at: string | null } | undefined;
+
+      if (!terminal || terminal.revoked_at !== null) {
+        return reply.status(401).send({
+          error: 'TERMINAL_REVOKED',
+          message: 'Esta caja no está autorizada o fue revocada',
+        });
+      }
+      req.terminalId = terminal.id;
+      db.prepare('UPDATE terminals SET last_seen_at = ? WHERE id = ?').run(
+        new Date().toISOString(),
+        terminal.id,
+      );
+    }
+
+    // Allow PIN login/logout even if a previous user session token is stale or revoked
+    if (
+      (req.method === 'POST' && path === '/api/auth/pin-login') ||
+      (req.method === 'POST' && path === '/api/auth/logout')
+    ) {
       return;
     }
 
-    // In server mode, accept either the owner's localToken OR a paired client terminal token
-    if (localToken && token === localToken) {
-      return;
-    }
+    const rawUserTokenHeader = req.headers['x-user-token'];
+    const userToken =
+      typeof rawUserTokenHeader === 'string' && rawUserTokenHeader.trim().length > 0
+        ? rawUserTokenHeader.trim()
+        : null;
 
-    if (!token) {
-      return reply.status(401).send({
-        error: 'UNAUTHORIZED',
-        message: 'Se requiere autenticación de terminal',
-      });
-    }
-    const hashed = hashToken(token);
-    const terminal = db
-      .prepare('SELECT id, revoked_at FROM terminals WHERE token_hash = ?')
-      .get(hashed) as { id: string; revoked_at: string | null } | undefined;
+    if (userToken) {
+      const session = getUserSession(userToken);
+      if (!session) {
+        return reply.status(401).send({
+          error: 'USER_SESSION_INVALID',
+          message: 'Tu sesión expiró. Vuelve a iniciar sesión con tu PIN',
+        });
+      }
 
-    if (!terminal || terminal.revoked_at !== null) {
-      return reply.status(401).send({
-        error: 'TERMINAL_REVOKED',
-        message: 'Esta caja no está autorizada o fue revocada',
-      });
+      const user = db
+        .prepare('SELECT id, role, active FROM users WHERE id = ?')
+        .get(session.userId) as { id: string; role: UserRole; active: number } | undefined;
+
+      if (!user || user.active !== 1) {
+        deleteUserSession(userToken);
+        return reply.status(401).send({
+          error: 'USER_SESSION_INVALID',
+          message: 'Usuario inactivo. Vuelve a iniciar sesión con tu PIN',
+        });
+      }
+
+      req.userId = user.id;
+      req.userRole = user.role;
+
+      if (req.userRole === 'cajero' && !isAllowedForCashier(req.method, path)) {
+        return reply.status(403).send({
+          error: 'FORBIDDEN',
+          message: 'Esta acción requiere permisos de administrador',
+        });
+      }
     }
-    req.terminalId = terminal.id;
-    db.prepare('UPDATE terminals SET last_seen_at = ? WHERE id = ?').run(
-      new Date().toISOString(),
-      terminal.id,
-    );
   });
 
   app.get('/api/health', async () => {

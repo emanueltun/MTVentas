@@ -7,11 +7,13 @@ export interface ActiveActor {
 
 /**
  * Resolves the active terminal (preferring the authenticated request terminalId
- * in multicaja mode) and default user before full per-user PIN sessions (Phase 8).
+ * in multicaja mode) and active user (preferring the authenticated X-User-Token
+ * userId when present, falling back to the default active admin for legacy callers).
  */
 export function resolveActiveActor(
   db: Database.Database,
   preferredTerminalId?: string | null,
+  preferredUserId?: string | null,
 ): ActiveActor {
   const terminal = (
     preferredTerminalId
@@ -23,11 +25,15 @@ export function resolveActiveActor(
           .get()
   ) as { id: string } | undefined;
 
-  const user = db
-    .prepare(
-      "SELECT id FROM users WHERE active = 1 ORDER BY CASE role WHEN 'admin' THEN 0 ELSE 1 END, created_at ASC LIMIT 1",
-    )
-    .get() as { id: string } | undefined;
+  const user = (
+    preferredUserId
+      ? db.prepare('SELECT id FROM users WHERE id = ? AND active = 1 LIMIT 1').get(preferredUserId)
+      : db
+          .prepare(
+            "SELECT id FROM users WHERE active = 1 ORDER BY CASE role WHEN 'admin' THEN 0 ELSE 1 END, created_at ASC LIMIT 1",
+          )
+          .get()
+  ) as { id: string } | undefined;
 
   if (!terminal || !user) {
     throw Object.assign(new Error('Completa la configuración inicial primero'), {
