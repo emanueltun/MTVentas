@@ -63,7 +63,7 @@ export function App() {
         setSetupCompleted(status.setupCompleted);
         setMeta({
           mode: status.mode,
-          storeName: status.storeName || 'Mostrador',
+          storeName: status.storeName || 'MTVentas',
           terminalCode: status.terminalCode,
           terminalName: status.terminalName,
         });

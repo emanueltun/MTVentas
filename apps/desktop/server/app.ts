@@ -77,8 +77,20 @@ export async function createServer(options: ServerOptions): Promise<FastifyInsta
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
+  const privateLanOrigins = [
+    /^https?:\/\/127\.0\.0\.1(:\d+)?$/,
+    /^https?:\/\/localhost(:\d+)?$/,
+    /^https?:\/\/10\.\d+\.\d+\.\d+(:\d+)?$/,
+    /^https?:\/\/192\.168\.\d+\.\d+(:\d+)?$/,
+    /^https?:\/\/172\.(1[6-9]|2\d|3[01])\.\d+\.\d+(:\d+)?$/,
+    'null',
+  ];
+
   await app.register(cors, {
-    origin: mode === 'monocaja' ? [/^http:\/\/127\.0\.0\.1/, /^http:\/\/localhost/, 'null'] : true,
+    origin:
+      mode === 'monocaja'
+        ? [/^http:\/\/127\.0\.0\.1/, /^http:\/\/localhost/, 'null']
+        : privateLanOrigins,
   });
 
   app.setErrorHandler((err, _req, reply) => {

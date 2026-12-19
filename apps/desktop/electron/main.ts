@@ -7,11 +7,16 @@ import { openDatabase } from '../server/db/connection.js';
 import { runMigrations } from '../server/db/migrator.js';
 import { createServer } from '../server/app.js';
 import { loadLocalConfig, saveLocalConfig, type LocalConfig } from './config-store.js';
+import { listBackupFiles, runBackup } from '../server/modules/backups/service.js';
 
 let mainWindow: BrowserWindow | null = null;
 let apiServer: FastifyInstance | null = null;
 let dbInstance: Database.Database | null = null;
 let localConfig: LocalConfig;
+let backupTimer: NodeJS.Timeout | null = null;
+
+const AUTO_BACKUP_INTERVAL_MS = 6 * 60 * 60 * 1000; // check every 6h
+const AUTO_BACKUP_MAX_AGE_MS = 24 * 60 * 60 * 1000; // run if latest backup > 24h old
 
 const isDev = !app.isPackaged && Boolean(process.env.VITE_DEV_SERVER_URL || process.argv.includes('--dev'));
 
@@ -123,6 +128,76 @@ function registerIpcHandlers(): void {
     await restartEmbeddedServer();
     return { mode: localConfig.mode, apiBaseUrl: getApiBaseUrl() };
   });
+
+  ipcMain.handle('mostrador:relaunch', () => {
+    app.relaunch();
+    app.exit(0);
+  });
+
+  ipcMain.handle('mostrador:print-html', async (_evt, html: string) => {
+    const printWin = new BrowserWindow({
+      show: false,
+      webPreferences: {
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+    try {
+      await printWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+      await new Promise<void>((resolve, reject) => {
+        printWin.webContents.print({ silent: false, printBackground: false }, (success, reason) => {
+          if (success) resolve();
+          else reject(new Error(reason || 'No se pudo imprimir el documento'));
+        });
+      });
+      return { ok: true };
+    } finally {
+      printWin.close();
+    }
+  });
+}
+
+async function maybeRunScheduledBackup(): Promise<void> {
+  if (!dbInstance || dbInstance.memory || localConfig.mode === 'client') return;
+  try {
+    const row = dbInstance
+      .prepare("SELECT value_json FROM settings WHERE key = 'backups.config'")
+      .get() as { value_json: string } | undefined;
+    const defaultDir = path.join(app.getPath('userData'), 'backups');
+    let enabled = true;
+    let keepLast = 10;
+    let directory = defaultDir;
+    if (row) {
+      const parsed = JSON.parse(row.value_json) as {
+        enabled?: boolean;
+        keepLast?: number;
+        directory?: string;
+      };
+      enabled = parsed.enabled ?? true;
+      keepLast = parsed.keepLast ?? 10;
+      directory = parsed.directory || defaultDir;
+    }
+    if (!enabled || !directory) return;
+
+    const existing = listBackupFiles(directory).filter((f) => !f.filename.startsWith('safety-'));
+    const latestTs = existing[0] ? Date.parse(existing[0].createdAt) : 0;
+    if (Date.now() - latestTs < AUTO_BACKUP_MAX_AGE_MS) return;
+
+    await runBackup(dbInstance, directory, { keepLast, prefix: 'mtventas-auto' });
+  } catch {
+    // Non-fatal: never block or crash the POS on background backup errors
+  }
+}
+
+function startBackupScheduler(): void {
+  if (backupTimer) clearInterval(backupTimer);
+  setTimeout(() => {
+    void maybeRunScheduledBackup();
+  }, 30_000);
+  backupTimer = setInterval(() => {
+    void maybeRunScheduledBackup();
+  }, AUTO_BACKUP_INTERVAL_MS);
 }
 
 function resolveAppIconPath(): string | undefined {
@@ -162,24 +237,41 @@ function createWindow(): void {
   });
 }
 
-app.whenReady().then(async () => {
-  const iconPath = resolveAppIconPath();
-  if (process.platform === 'darwin' && iconPath) {
-    app.dock?.setIcon(iconPath);
-  }
-  localConfig = loadLocalConfig(app.getPath('userData'));
-  await startEmbeddedServer();
-  registerIpcHandlers();
-  createWindow();
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
     }
   });
-});
+
+  app.whenReady().then(async () => {
+    const iconPath = resolveAppIconPath();
+    if (process.platform === 'darwin' && iconPath) {
+      app.dock?.setIcon(iconPath);
+    }
+    localConfig = loadLocalConfig(app.getPath('userData'));
+    await startEmbeddedServer();
+    startBackupScheduler();
+    registerIpcHandlers();
+    createWindow();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createWindow();
+      }
+    });
+  });
+}
 
 app.on('before-quit', async () => {
+  if (backupTimer) {
+    clearInterval(backupTimer);
+    backupTimer = null;
+  }
   await apiServer?.close().catch(() => undefined);
   dbInstance?.close();
 });

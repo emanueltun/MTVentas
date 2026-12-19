@@ -155,18 +155,30 @@ export async function restoreBackupToPath(
     plainBytes = raw;
   }
 
-  // Always take a safety backup of the live database before overwriting
-  const safety = await runBackup(db, backupsDir, { prefix: 'safety-before-restore' });
-
-  // Write backup bytes to a temporary file and restore via SQLite's Online Backup API.
-  // This avoids Windows EPERM/EBUSY errors from renaming over an open DB handle and
-  // keeps WAL/SHM state completely consistent.
+  // Validate backup integrity in a temp file BEFORE touching the live database
   const tmpRestore = path.join(backupsDir, `.restore-src-${crypto.randomUUID()}.db`);
   fs.writeFileSync(tmpRestore, plainBytes);
   let srcDb: Database.Database | null = null;
+  let safety: BackupFile;
   try {
+    try {
+      srcDb = new Database(tmpRestore, { readonly: true, fileMustExist: true });
+      const check = srcDb.pragma('integrity_check', { simple: true }) as string;
+      if (check !== 'ok') {
+        throw new Error(`integrity_check returned ${check}`);
+      }
+    } catch {
+      throw Object.assign(new Error('El archivo de respaldo está dañado o no es una base válida'), {
+        statusCode: 400,
+        code: 'CORRUPT_BACKUP',
+      });
+    }
+
+    // Always take a safety backup of the live database before overwriting
+    safety = await runBackup(db, backupsDir, { prefix: 'safety-before-restore' });
+
+    // Restore via SQLite's Online Backup API to avoid Windows file locks and keep WAL consistent
     db.pragma('wal_checkpoint(TRUNCATE)');
-    srcDb = new Database(tmpRestore, { readonly: true });
     await srcDb.backup(targetDbPath);
     db.pragma('wal_checkpoint(TRUNCATE)');
   } finally {

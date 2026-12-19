@@ -96,7 +96,7 @@ export function SetupWizard({ onCompleted }: SetupWizardProps) {
       onCompleted({
         setupCompleted: true,
         mode: 'client',
-        storeName: 'Mostrador',
+        storeName: 'MTVentas',
         terminalCode: data.terminal.code,
         terminalName: data.terminal.name,
       });
@@ -132,7 +132,7 @@ export function SetupWizard({ onCompleted }: SetupWizardProps) {
         {step === 'mode' && (
           <div className="flex flex-col gap-gutter-md">
             <p className="font-title text-title-md text-on-surface">
-              ¿Cómo vas a usar Mostrador en esta tienda?
+              ¿Cómo vas a usar MTVentas en esta tienda?
             </p>
             <div className="grid grid-cols-2 gap-gutter-md">
               <button

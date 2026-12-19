@@ -22,6 +22,9 @@ const bridge = {
     ipcRenderer.invoke('mostrador:save-client-config', payload),
   switchMode: (mode: 'monocaja' | 'server'): Promise<{ mode: AppMode; apiBaseUrl: string }> =>
     ipcRenderer.invoke('mostrador:switch-mode', mode),
+  relaunchApp: (): Promise<void> => ipcRenderer.invoke('mostrador:relaunch'),
+  printHtml: (html: string): Promise<{ ok: boolean }> =>
+    ipcRenderer.invoke('mostrador:print-html', html),
 };
 
 contextBridge.exposeInMainWorld('mostrador', bridge);

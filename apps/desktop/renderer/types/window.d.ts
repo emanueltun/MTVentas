@@ -20,6 +20,8 @@ declare global {
         terminalCode?: string | null;
       }) => Promise<{ apiBaseUrl: string; mode: AppMode }>;
       switchMode: (mode: 'monocaja' | 'server') => Promise<{ mode: AppMode; apiBaseUrl: string }>;
+      relaunchApp: () => Promise<void>;
+      printHtml: (html: string) => Promise<{ ok: boolean }>;
     };
   }
 }

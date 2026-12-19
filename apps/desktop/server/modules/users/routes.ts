@@ -32,6 +32,25 @@ function mapUser(r: UserRow): UserSummary {
   };
 }
 
+const PIN_MAX_ATTEMPTS = 5;
+const PIN_LOCKOUT_MS = 30_000;
+const pinAttempts = new Map<string, { failures: number; lockedUntil: number }>();
+
+export function resetPinRateLimit(): void {
+  pinAttempts.clear();
+}
+
+function findActiveUserByPin(
+  db: Database.Database,
+  pin: string,
+  excludeUserId?: string,
+): UserRow | undefined {
+  const users = db
+    .prepare('SELECT id, name, pin_hash, role, active, created_at FROM users WHERE active = 1')
+    .all() as UserRow[];
+  return users.find((u) => u.id !== excludeUserId && verifyPin(pin, u.pin_hash));
+}
+
 export function registerUserRoutes(app: FastifyInstance, db: Database.Database): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
 
@@ -46,6 +65,12 @@ export function registerUserRoutes(app: FastifyInstance, db: Database.Database):
     '/api/users',
     { schema: { body: UserCreateSchema } },
     async (req, reply) => {
+      if (findActiveUserByPin(db, req.body.pin)) {
+        return reply.status(409).send({
+          error: 'DUPLICATE_PIN',
+          message: 'Ese PIN ya está asignado a otro usuario activo',
+        });
+      }
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
       const pinHash = hashPin(req.body.pin);
@@ -100,6 +125,12 @@ export function registerUserRoutes(app: FastifyInstance, db: Database.Database):
       }
 
       const nextName = req.body.name ?? current.name;
+      if (req.body.pin && nextActive === 1 && findActiveUserByPin(db, req.body.pin, current.id)) {
+        return reply.status(409).send({
+          error: 'DUPLICATE_PIN',
+          message: 'Ese PIN ya está asignado a otro usuario activo',
+        });
+      }
       const nextPinHash = req.body.pin ? hashPin(req.body.pin) : current.pin_hash;
       const now = new Date().toISOString();
 
@@ -118,19 +149,33 @@ export function registerUserRoutes(app: FastifyInstance, db: Database.Database):
     '/api/auth/pin-login',
     { schema: { body: PinLoginRequestSchema } },
     async (req, reply) => {
-      const users = db
-        .prepare('SELECT id, name, pin_hash, role, active, created_at FROM users WHERE active = 1')
-        .all() as UserRow[];
+      const key = req.ip || 'local';
+      const nowMs = Date.now();
+      const attempt = pinAttempts.get(key);
+      if (attempt && attempt.lockedUntil > nowMs) {
+        const seconds = Math.ceil((attempt.lockedUntil - nowMs) / 1000);
+        return reply.status(429).send({
+          error: 'TOO_MANY_ATTEMPTS',
+          message: `Demasiados intentos fallidos. Espera ${seconds} segundos e intenta de nuevo.`,
+        });
+      }
 
-      for (const user of users) {
-        if (verifyPin(req.body.pin, user.pin_hash)) {
-          const sessionToken = createUserSession({
-            id: user.id,
-            role: user.role,
-            name: user.name,
-          });
-          return { ...mapUser(user), sessionToken };
-        }
+      const matched = findActiveUserByPin(db, req.body.pin);
+      if (matched) {
+        pinAttempts.delete(key);
+        const sessionToken = createUserSession({
+          id: matched.id,
+          role: matched.role,
+          name: matched.name,
+        });
+        return { ...mapUser(matched), sessionToken };
+      }
+
+      const nextFailures = (attempt && attempt.lockedUntil <= nowMs ? attempt.failures : 0) + 1;
+      if (nextFailures >= PIN_MAX_ATTEMPTS) {
+        pinAttempts.set(key, { failures: 0, lockedUntil: nowMs + PIN_LOCKOUT_MS });
+      } else {
+        pinAttempts.set(key, { failures: nextFailures, lockedUntil: 0 });
       }
 
       return reply.status(401).send({

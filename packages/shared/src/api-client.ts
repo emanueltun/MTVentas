@@ -109,7 +109,7 @@ export interface ApiClientOptions {
   getToken?: () => string | null;
   getUserToken?: () => string | null;
   onNetworkError?: (error: NetworkConnectionError) => void;
-  onUnauthorized?: () => void;
+  onUnauthorized?: (code?: string) => void;
   timeoutMs?: number;
 }
 
@@ -118,7 +118,7 @@ export class MostradorApiClient {
   private readonly getToken?: () => string | null;
   private readonly getUserToken?: () => string | null;
   private readonly onNetworkError?: (error: NetworkConnectionError) => void;
-  private readonly onUnauthorized?: () => void;
+  private readonly onUnauthorized?: (code?: string) => void;
   private readonly timeoutMs: number;
 
   constructor(options: ApiClientOptions) {
@@ -170,16 +170,15 @@ export class MostradorApiClient {
       clearTimeout(timer);
     }
 
-    if (response.status === 401) {
-      this.onUnauthorized?.();
-    }
-
     const contentType = response.headers.get('content-type') ?? '';
     const isJson = contentType.includes('application/json');
     const body = isJson ? await response.json() : await response.text();
 
     if (!response.ok) {
       const errBody = (isJson ? body : {}) as Partial<ApiErrorBody>;
+      if (response.status === 401 && path !== '/api/auth/pin-login') {
+        this.onUnauthorized?.(errBody.error);
+      }
       throw new ApiClientError(
         response.status,
         errBody.error ?? 'HTTP_ERROR',

@@ -50,6 +50,12 @@ export async function initApiClient(): Promise<MostradorApiClient> {
     onNetworkError: () => {
       useAppStore.getState().setConnectionLost(true);
     },
+    onUnauthorized: (code) => {
+      if (code === 'USER_SESSION_INVALID') {
+        setUserSessionToken(null);
+        useAppStore.getState().logout();
+      }
+    },
   });
 
   return clientInstance;

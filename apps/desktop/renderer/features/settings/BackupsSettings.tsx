@@ -22,6 +22,7 @@ export function BackupsSettings() {
   const [restoreTarget, setRestoreTarget] = useState<{ filename: string; encrypted: boolean } | null>(null);
   const [restorePass, setRestorePass] = useState('');
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [restoreDone, setRestoreDone] = useState(false);
 
   const cfgQuery = useQuery({
     queryKey: ['backup-config'],
@@ -79,9 +80,10 @@ export function BackupsSettings() {
     onSuccess: (res) => {
       setRestoreTarget(null);
       setRestorePass('');
+      setRestoreDone(true);
       setFeedback({
         kind: 'ok',
-        text: `Restauración completada. Se guardó copia previa (${res.safetyBackup}). Reinicia Mostrador.`,
+        text: `Restauración completada. Se guardó copia previa (${res.safetyBackup}). Reinicia MTVentas para aplicar los cambios.`,
       });
       void qc.invalidateQueries({ queryKey: ['backups'] });
     },
@@ -152,7 +154,7 @@ export function BackupsSettings() {
               onChange={(e) => void toggleAutoStart(e.target.checked)}
               className="w-5 h-5 accent-primary"
             />
-            Iniciar Mostrador automáticamente al encender la computadora
+            Iniciar MTVentas automáticamente al encender la computadora
           </label>
         </div>
 
@@ -176,15 +178,24 @@ export function BackupsSettings() {
         </div>
 
         {feedback && (
-          <p
-            className={`rounded px-3 py-2 font-label text-label-sm ${
+          <div
+            className={`rounded px-3 py-2 font-label text-label-sm flex items-center justify-between gap-2 ${
               feedback.kind === 'ok'
                 ? 'bg-success-container text-on-success-container'
                 : 'bg-error-container text-on-error-container'
             }`}
           >
-            {feedback.text}
-          </p>
+            <span>{feedback.text}</span>
+            {restoreDone && window.mostrador?.relaunchApp && (
+              <Button
+                variant="secondary"
+                className="min-h-[34px] py-1 px-3 shrink-0"
+                onClick={() => void window.mostrador?.relaunchApp()}
+              >
+                Reiniciar ahora
+              </Button>
+            )}
+          </div>
         )}
       </Card>
 

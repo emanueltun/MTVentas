@@ -28,6 +28,7 @@ import {
   type SaleResponse,
 } from '@mtventas/shared';
 import { getApiClient } from '../../lib/api';
+import { buildSaleTicketHtml, printReceiptHtmlNonBlocking } from '../../lib/ticket-print';
 import { useAppStore } from '../../stores/app-store';
 import { getCartTotals, useCartStore } from '../../stores/cart-store';
 import { Button } from '../../components/ui/Button';
@@ -341,9 +342,15 @@ export function SalesPage() {
       changeCents: sale.payment.changeCents,
     });
     setActiveModal(null);
+    if (shouldPrint) {
+      void getApiClient()
+        .getStoreProfile()
+        .then((profile) => printReceiptHtmlNonBlocking(buildSaleTicketHtml(sale, profile)))
+        .catch(() => undefined);
+    }
     showToast(
       'ok',
-      `Venta ${sale.folio} registrada${shouldPrint ? ' (ticket en cola)' : ''}`,
+      `Venta ${sale.folio} registrada${shouldPrint ? ' (ticket enviado a impresión)' : ''}`,
     );
     focusBarcode();
   }

@@ -51,7 +51,7 @@ export const useAppStore = create<AppState>((set) => ({
   activeRoute: 'venta',
   sidebarCollapsed: false,
   mode: 'monocaja',
-  storeName: 'Mostrador',
+  storeName: 'MTVentas',
   terminalCode: 'C1',
   terminalName: 'Caja Principal',
   activeUserName: '',

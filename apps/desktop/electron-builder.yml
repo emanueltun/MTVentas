@@ -39,6 +39,7 @@ msi:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   runAfterFinish: true
+  upgradeCode: 8E6E47C2-3E9A-4B5D-9F1C-7A2D4E6F8B01
   warningsAsErrors: false
 mac:
   icon: build/icon.icns

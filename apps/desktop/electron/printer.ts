@@ -23,6 +23,50 @@ export interface PrintableTicket {
 const ESC = 0x1b;
 const GS = 0x1d;
 
+// Exact CP850 code points for Spanish/Mexican POS text (ESC t 2)
+const CP850_MAP: Record<string, number> = {
+  á: 0xa0,
+  í: 0xa1,
+  ó: 0xa2,
+  ú: 0xa3,
+  ñ: 0xa4,
+  Ñ: 0xa5,
+  ª: 0xa6,
+  º: 0xa7,
+  '¿': 0xa8,
+  '¡': 0xad,
+  é: 0x82,
+  ü: 0x81,
+  Ü: 0x9a,
+  É: 0x90,
+  Á: 0xb5,
+  Í: 0xd6,
+  Ó: 0xe0,
+  Ú: 0xe9,
+};
+
+/**
+ * Encodes UTF-8 text into CP850 bytes for ESC/POS thermal printers, preserving
+ * Spanish accents and ñ/Ñ without ASCII corruption.
+ */
+export function encodeCp850(text: string): Buffer {
+  const bytes: number[] = [];
+  for (const ch of text) {
+    const code = ch.charCodeAt(0);
+    if (code >= 0x00 && code <= 0x7f) {
+      bytes.push(code);
+    } else if (CP850_MAP[ch] !== undefined) {
+      bytes.push(CP850_MAP[ch]);
+    } else {
+      // Strip diacritics for any other accented glyph; replace non-ASCII fallback with '?'
+      const ascii = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const fallback = ascii.length === 1 && ascii.charCodeAt(0) <= 0x7f ? ascii.charCodeAt(0) : 0x3f;
+      bytes.push(fallback);
+    }
+  }
+  return Buffer.from(bytes);
+}
+
 function padRow(left: string, right: string, width: number): string {
   const space = Math.max(1, width - left.length - right.length);
   const clippedLeft =
@@ -80,14 +124,15 @@ export function buildEscPosTicket(
   lines.push('', '', '');
 
   const init = Buffer.from([ESC, 0x40]); // ESC @ initialize
-  const body = Buffer.from(`${lines.join('\n')}\n`, 'ascii');
+  const codePage = Buffer.from([ESC, 0x74, 0x02]); // ESC t 2 = CP850 (Spanish accents & ñ)
+  const body = encodeCp850(`${lines.join('\n')}\n`);
   const cut = Buffer.from([GS, 0x56, 0x00]); // GS V 0 full cut
   const kick =
     options?.kickDrawer ?? profile.openDrawer
       ? Buffer.from([ESC, 0x70, 0x00, 0x19, 0xfa]) // ESC p 0 25 250 drawer kick
       : Buffer.alloc(0);
 
-  return Buffer.concat([init, kick, body, cut]);
+  return Buffer.concat([init, codePage, kick, body, cut]);
 }
 
 /**

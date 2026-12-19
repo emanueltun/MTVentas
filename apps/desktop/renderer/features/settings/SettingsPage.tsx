@@ -54,8 +54,10 @@ export function SettingsPage() {
 
       {tab === 'importar' ? (
         <ImportWizard />
-      ) : tab === 'tienda' || tab === 'ticket' ? (
-        <StoreAndTicketSettings />
+      ) : tab === 'tienda' ? (
+        <StoreAndTicketSettings section="tienda" />
+      ) : tab === 'ticket' ? (
+        <StoreAndTicketSettings section="ticket" />
       ) : tab === 'cajas' ? (
         <TerminalsSettings />
       ) : tab === 'respaldos' ? (

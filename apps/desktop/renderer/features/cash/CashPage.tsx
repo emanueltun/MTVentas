@@ -10,6 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatMoney, parseMoneyToCents, type CashSession } from '@mtventas/shared';
 import { getApiClient } from '../../lib/api';
+import { buildCashCutHtml, printReceiptHtmlNonBlocking } from '../../lib/ticket-print';
 import { useAppStore } from '../../stores/app-store';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
@@ -108,7 +109,18 @@ export function CashPage() {
         countedCashCents,
         notes: closeNotes.trim() || null,
       }),
-    onSuccess: () => {
+    onSuccess: (_closed, vars) => {
+      if (summary) {
+        const snapshot = summary;
+        void getApiClient()
+          .getStoreProfile()
+          .then((profile) =>
+            printReceiptHtmlNonBlocking(
+              buildCashCutHtml(snapshot, vars.countedCashCents, profile),
+            ),
+          )
+          .catch(() => undefined);
+      }
       setCountedInput('');
       setCloseNotes('');
       setDenomCounts({});

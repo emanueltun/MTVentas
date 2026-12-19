@@ -24,7 +24,7 @@ function writeSetting(db: Database.Database, key: string, value: unknown, now: s
 }
 
 export function getStoreProfile(db: Database.Database): StoreProfile {
-  const storeName = readSetting<string>(db, 'store.name', 'Mostrador');
+  const storeName = readSetting<string>(db, 'store.name', 'MTVentas');
   return {
     storeName,
     address: readSetting<string>(db, 'store.address', ''),

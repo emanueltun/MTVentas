@@ -321,6 +321,26 @@ export function registerSaleRoutes(app: FastifyInstance, db: Database.Database):
               );
             }
 
+            if (nextStock < 0 && body.allowNegativeStockOverride === true && !allowNegativeStock && product.allow_negative_stock !== 1) {
+              db.prepare(
+                `INSERT INTO audit_log (id, action, entity_type, entity_id, user_id, terminal_id, payload_json, created_at)
+                 VALUES (?, 'sale.negative_stock_override', 'sale', ?, ?, ?, ?, ?)`,
+              ).run(
+                crypto.randomUUID(),
+                body.id,
+                actor.userId,
+                actor.terminalId,
+                JSON.stringify({
+                  folio,
+                  productId: product.id,
+                  productName: product.name,
+                  previousStockMilli: product.stock_milli,
+                  nextStockMilli: nextStock,
+                }),
+                now,
+              );
+            }
+
             db.prepare('UPDATE products SET stock_milli = ?, updated_at = ? WHERE id = ?').run(
               nextStock,
               now,
