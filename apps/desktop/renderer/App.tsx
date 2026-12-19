@@ -14,6 +14,7 @@ import { Button } from './components/ui/Button';
 import { Card } from './components/ui/Card';
 import { Badge } from './components/ui/Badge';
 import { PinLoginModal } from './features/auth/PinLoginModal';
+import { PinLoginScreen } from './features/auth/PinLoginScreen';
 import { SetupWizard } from './features/setup/SetupWizard';
 import { SalesPage } from './features/sales/SalesPage';
 import { CustomersPage } from './features/customers/CustomersPage';
@@ -38,9 +39,13 @@ export function App() {
   const {
     activeRoute,
     activeUserRole,
+    isAuthenticated,
+    storeName,
+    terminalCode,
     connectionLost,
     setActiveRoute,
     setMeta,
+    setAuthenticated,
     setConnectionLost,
     mode,
   } = useAppStore();
@@ -67,13 +72,17 @@ export function App() {
             const me = await client.getCurrentUser();
             if (!active) return;
             setMeta({ activeUserName: me.name, activeUserRole: me.role });
+            setAuthenticated(true);
           } catch (err) {
             if (err instanceof ApiClientError && err.status === 401) {
               setUserSessionToken(null);
+              setAuthenticated(false);
             } else {
               throw err;
             }
           }
+        } else {
+          setAuthenticated(false);
         }
         setConnectionLost(false);
       } catch {
@@ -85,7 +94,7 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [setConnectionLost, setMeta]);
+  }, [setAuthenticated, setConnectionLost, setMeta]);
 
   // Automatic reconnect retry loop when connection to server is lost
   useEffect(() => {
@@ -124,8 +133,13 @@ export function App() {
 
   if (loading) {
     return (
-      <div className="h-screen w-screen bg-surface flex items-center justify-center">
-        <p className="font-title text-title-md text-on-surface-variant">Cargando Mostrador...</p>
+      <div className="h-screen w-screen bg-surface-container-lowest flex flex-col items-center justify-center gap-gutter-md">
+        <img
+          src="./logo-full.png"
+          alt="MTVentas — Punto de Venta"
+          className="w-56 h-auto object-contain"
+        />
+        <p className="font-title text-title-md text-on-surface-variant">Cargando MTVentas...</p>
       </div>
     );
   }
@@ -141,6 +155,27 @@ export function App() {
             terminalCode: status.terminalCode,
             terminalName: status.terminalName,
           });
+          if (getUserSessionToken()) {
+            setAuthenticated(true);
+          }
+        }}
+      />
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <PinLoginScreen
+        storeName={storeName}
+        terminalCode={terminalCode}
+        onSuccess={(user) => {
+          setUserSessionToken(user.sessionToken);
+          setMeta({ activeUserName: user.name, activeUserRole: user.role });
+          if (user.role === 'cajero' && isAdminOnlyRoute(activeRoute)) {
+            setActiveRoute('venta');
+          }
+          setAuthenticated(true);
+          void qc.invalidateQueries();
         }}
       />
     );
@@ -185,8 +220,7 @@ export function App() {
         ) : (
           <>
             <span>
-              <strong className="text-on-surface">Fase 6</strong> Clientes, Crédito e Impresión
-              activos · Sin llamadas externas
+              <strong className="text-on-surface">MT Ventas</strong> 
             </span>
             <span className="text-primary font-semibold">
               Modo: {mode === 'monocaja' ? 'Una sola caja (127.0.0.1)' : mode}

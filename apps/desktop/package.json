@@ -1,7 +1,7 @@
 {
   "name": "@mtventas/desktop",
   "version": "0.1.0",
-  "description": "Mostrador — Punto de venta de escritorio para tiendas en México",
+  "description": "MT Ventas — Punto de venta de escritorio para tiendas en México",
   "author": "MTVentas",
   "type": "module",
   "main": "./dist-electron/main.cjs",

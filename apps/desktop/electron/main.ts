@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import type Database from 'better-sqlite3';
@@ -124,14 +125,24 @@ function registerIpcHandlers(): void {
   });
 }
 
+function resolveAppIconPath(): string | undefined {
+  const candidates = [
+    path.join(__dirname, '../dist/logo-mark.png'),
+    path.join(__dirname, '../public/logo-mark.png'),
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate));
+}
+
 function createWindow(): void {
+  const iconPath = resolveAppIconPath();
   mainWindow = new BrowserWindow({
     width: 1366,
     height: 768,
     minWidth: 1024,
     minHeight: 680,
-    title: 'Mostrador — Punto de Venta',
+    title: 'MTVentas — Punto de Venta',
     backgroundColor: '#FAF8F5',
+    ...(iconPath ? { icon: iconPath } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -152,6 +163,10 @@ function createWindow(): void {
 }
 
 app.whenReady().then(async () => {
+  const iconPath = resolveAppIconPath();
+  if (process.platform === 'darwin' && iconPath) {
+    app.dock?.setIcon(iconPath);
+  }
   localConfig = loadLocalConfig(app.getPath('userData'));
   await startEmbeddedServer();
   registerIpcHandlers();

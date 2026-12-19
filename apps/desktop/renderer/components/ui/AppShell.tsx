@@ -3,12 +3,12 @@ import {
   BarChart3,
   Clock,
   Keyboard,
+  LogOut,
   Package,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
   ShoppingCart,
-  Store,
   User,
   Users,
   Wallet,
@@ -53,6 +53,7 @@ export function AppShell({
     activeUserName,
     activeUserRole,
     setMeta,
+    logout,
   } = useAppStore();
   const [pinOpen, setPinOpen] = useState(false);
 
@@ -75,17 +76,22 @@ export function AppShell({
         className={`${sidebarCollapsed ? 'w-[72px]' : 'w-[216px]'} shrink-0 h-full bg-surface-container-lowest border-r border-outline-variant flex flex-col justify-between p-gutter-sm transition-[width] duration-state-change`}
       >
         <div className="flex flex-col gap-gutter-md">
-          <div className="flex items-center justify-between px-1.5 py-2">
-            <div className="flex items-center gap-gutter-sm overflow-hidden">
-              <div className="w-9 h-9 rounded bg-primary text-on-primary flex items-center justify-center shrink-0">
-                <Store className="w-5 h-5" aria-hidden="true" />
-              </div>
-              {!sidebarCollapsed && (
-                <span className="font-headline text-title-md text-on-surface whitespace-nowrap">
-                  Mostrador
-                </span>
-              )}
-            </div>
+          <div
+            className={`flex ${sidebarCollapsed ? 'flex-col items-center gap-1' : 'items-center justify-between gap-1'} px-1 py-1.5`}
+          >
+            {sidebarCollapsed ? (
+              <img
+                src="./logo-mark.png"
+                alt="MTVentas"
+                className="w-9 h-9 object-contain shrink-0 mx-auto"
+              />
+            ) : (
+              <img
+                src="./logo-full.png"
+                alt="MTVentas — Punto de Venta"
+                className="h-11 w-auto max-w-[148px] object-contain shrink-0"
+              />
+            )}
             <button
               type="button"
               onClick={toggleSidebar}
@@ -143,11 +149,11 @@ export function AppShell({
         <header className="h-14 shrink-0 bg-surface-container-lowest border-b border-outline-variant px-gutter-lg flex items-center justify-between gap-gutter-md">
           <div className="flex items-center gap-gutter-sm min-w-0">
             <span className="font-headline text-title-md text-on-surface truncate">
-              Mostrador — {storeName}
+              MTVentas — {storeName}
             </span>
             <Badge variant="neutral">Caja {terminalCode}</Badge>
           </div>
-          <div className="flex items-center gap-gutter-lg shrink-0 text-on-surface-variant">
+          <div className="flex items-center gap-gutter-md shrink-0 text-on-surface-variant">
             <button
               type="button"
               onClick={() => setPinOpen(true)}
@@ -159,6 +165,23 @@ export function AppShell({
               <Badge variant={activeUserRole === 'admin' ? 'neutral' : 'warning'}>
                 {activeUserRole === 'admin' ? 'Admin' : 'Cajero'}
               </Badge>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (getUserSessionToken()) {
+                  void getApiClient().logoutUser().catch(() => undefined);
+                }
+                setUserSessionToken(null);
+                qc.clear();
+                logout();
+              }}
+              aria-label="Cerrar sesión"
+              title="Bloquear pantalla / Cerrar sesión"
+              className="flex items-center gap-1 px-2 py-1.5 rounded-sm border border-outline-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-sm transition-colors"
+            >
+              <LogOut className="w-4 h-4" aria-hidden="true" />
+              <span>Salir</span>
             </button>
             <div className="flex items-center gap-gutter-xs tabular-nums">
               <Clock className="w-5 h-5" aria-hidden="true" />

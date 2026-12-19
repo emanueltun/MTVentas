@@ -1,8 +1,9 @@
 appId: com.mtventas.mostrador
-productName: Mostrador
+productName: MTVentas
 electronVersion: '33.4.11'
 directories:
   output: release
+  buildResources: build
 files:
   - dist/**/*
   - dist-electron/**/*
@@ -12,6 +13,7 @@ asarUnpack:
   - '**/node_modules/better-sqlite3/**'
 npmRebuild: true
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch:
@@ -26,6 +28,10 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
+  shortcutName: MTVentas
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
   runAfterFinish: true
 msi:
   oneClick: false
@@ -35,8 +41,10 @@ msi:
   runAfterFinish: true
   warningsAsErrors: false
 mac:
+  icon: build/icon.icns
   target:
     - dmg
 linux:
+  icon: build/icon.png
   target:
     - AppImage

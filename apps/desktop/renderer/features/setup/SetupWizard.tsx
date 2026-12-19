@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Monitor, Network, Server, Store } from 'lucide-react';
+import { Monitor, Network, Server } from 'lucide-react';
 import type { AppMode, SetupStatus } from '@mtventas/shared';
 import { CompleteSetupRequestSchema } from '@mtventas/shared';
-import { getApiClient } from '../../lib/api';
+import { getApiClient, setUserSessionToken } from '../../lib/api';
+import { useAppStore } from '../../stores/app-store';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 
@@ -39,7 +40,14 @@ export function SetupWizard({ onCompleted }: SetupWizardProps) {
 
     setSaving(true);
     try {
-      const status = await getApiClient().completeSetup(parsed.data);
+      const client = getApiClient();
+      const status = await client.completeSetup(parsed.data);
+      const login = await client.pinLogin(parsed.data.adminPin);
+      setUserSessionToken(login.sessionToken);
+      useAppStore.getState().setMeta({
+        activeUserName: login.name,
+        activeUserRole: login.role,
+      });
       onCompleted(status);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar la configuración');
@@ -103,13 +111,15 @@ export function SetupWizard({ onCompleted }: SetupWizardProps) {
     <div className="min-h-screen bg-surface flex items-center justify-center p-gutter-lg">
       <div className="w-full max-w-2xl bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-lg">
         <header className="flex items-center justify-between border-b border-outline-variant pb-gutter-md">
-          <div className="flex items-center gap-gutter-sm">
-            <div className="w-11 h-11 rounded bg-primary text-on-primary flex items-center justify-center shrink-0">
-              <Store className="w-6 h-6" aria-hidden="true" />
-            </div>
+          <div className="flex items-center gap-gutter-md">
+            <img
+              src="./logo-full.png"
+              alt="MTVentas — Punto de Venta"
+              className="h-14 w-auto object-contain shrink-0"
+            />
             <div>
               <h1 className="font-headline text-headline-lg text-on-surface">
-                Bienvenido a Mostrador
+                Bienvenido a MTVentas
               </h1>
               <p className="font-body text-body-md text-on-surface-variant">
                 Configuración inicial de tu punto de venta

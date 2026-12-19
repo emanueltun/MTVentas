@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "version": "0.1.0",
-  "description": "Mostrador (MTVentas) — Offline-first POS desktop application for small stores in Mexico",
+  "description": " MTVentas — Offline-first POS desktop application for small stores in Mexico",
   "workspaces": [
     "packages/*",
     "apps/*"
