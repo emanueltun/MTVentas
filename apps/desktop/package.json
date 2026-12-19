@@ -1,6 +1,6 @@
 {
   "name": "@mtventas/desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MT Ventas — Punto de venta de escritorio para tiendas en México",
   "author": "MTVentas",
   "type": "module",
@@ -13,7 +13,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "test": "vitest run",
     "rebuild:native": "electron-rebuild -f -w better-sqlite3",
-    "package:win": "electron-builder --win nsis --x64 --publish never",
+    "package:win": "electron-builder --win nsis msi --x64 --publish never",
     "package:win:msi": "electron-builder --win msi --x64 --publish never"
   },
   "dependencies": {
