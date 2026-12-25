@@ -33,6 +33,10 @@ export function getStoreProfile(db: Database.Database): StoreProfile {
     paperWidth: readSetting<'58' | '80'>(db, 'ticket.paper_width', '80'),
     autoPrint: readSetting<boolean>(db, 'ticket.auto_print', true),
     openDrawer: readSetting<boolean>(db, 'ticket.open_drawer', true),
+    taxEnabled: readSetting<boolean>(db, 'tax.enabled', false),
+    taxName: readSetting<string>(db, 'tax.name', 'IVA'),
+    taxRateBps: readSetting<number>(db, 'tax.rate_bps', 1600),
+    taxIncluded: readSetting<boolean>(db, 'tax.included', true),
   };
 }
 
@@ -55,6 +59,10 @@ export function registerSettingsRoutes(app: FastifyInstance, db: Database.Databa
         writeSetting(db, 'ticket.paper_width', body.paperWidth, now);
         writeSetting(db, 'ticket.auto_print', body.autoPrint, now);
         writeSetting(db, 'ticket.open_drawer', body.openDrawer, now);
+        writeSetting(db, 'tax.enabled', body.taxEnabled, now);
+        writeSetting(db, 'tax.name', body.taxName, now);
+        writeSetting(db, 'tax.rate_bps', body.taxRateBps, now);
+        writeSetting(db, 'tax.included', body.taxIncluded, now);
       });
       tx.immediate();
       return getStoreProfile(db);

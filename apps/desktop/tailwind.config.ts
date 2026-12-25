@@ -1,30 +1,30 @@
 import type { Config } from 'tailwindcss';
 
-/** Design tokens extracted verbatim from Stitch project 3701715625355088975 */
+/** MTVentas brand-aligned design tokens (cyan/ocean-blue + deep navy, WCAG AA contrast) */
 const config: Config = {
   content: ['./index.html', './renderer/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        primary: '#0F766E',
+        primary: '#0369A1',
         'on-primary': '#FFFFFF',
-        'primary-container': '#CCFBF1',
-        'on-primary-container': '#115E59',
+        'primary-container': '#E0F2FE',
+        'on-primary-container': '#0C4A6E',
         secondary: '#475569',
         'on-secondary': '#FFFFFF',
         'secondary-container': '#E2E8F0',
-        'on-secondary-container': '#1E293B',
-        background: '#FAF8F5',
-        'on-background': '#1E293B',
-        surface: '#FAF8F5',
+        'on-secondary-container': '#0F2942',
+        background: '#F4F7FA',
+        'on-background': '#0F2942',
+        surface: '#F4F7FA',
         'surface-container-lowest': '#FFFFFF',
-        'surface-container-low': '#F3EFE9',
-        'surface-container': '#EAE5DD',
-        'surface-container-high': '#E2DDD4',
-        'on-surface': '#1E293B',
+        'surface-container-low': '#EDF2F7',
+        'surface-container': '#E2E8F0',
+        'surface-container-high': '#CBD5E1',
+        'on-surface': '#0F2942',
         'on-surface-variant': '#475569',
         outline: '#64748B',
-        'outline-variant': '#CBD5E1',
+        'outline-variant': '#D3DCE6',
         success: '#16A34A',
         'on-success': '#272727',
         'success-container': '#DCFCE7',

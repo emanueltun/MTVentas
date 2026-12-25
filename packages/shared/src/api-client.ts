@@ -43,6 +43,8 @@ import type {
   ProductUpdate,
   ReportQuery,
   ReportSummary,
+  SaleListQuery,
+  SaleListResponse,
   SaleResponse,
   SetupStatus,
   ShoppingListResponse,
@@ -76,6 +78,7 @@ import {
   ProductListResponseSchema,
   ProductSchema,
   ReportSummarySchema,
+  SaleListResponseSchema,
   SaleResponseSchema,
   SetupStatusSchema,
   ShoppingListResponseSchema,
@@ -523,6 +526,26 @@ export class MostradorApiClient {
   }
 
   // ── Sales & Held Sales ──────────────────────────────────────────────────────
+  listSales(query?: SaleListQuery): Promise<SaleListResponse> {
+    const qs = new URLSearchParams();
+    if (query?.search) qs.set('search', query.search);
+    if (query?.from) qs.set('from', query.from);
+    if (query?.to) qs.set('to', query.to);
+    if (query?.status && query.status !== 'all') qs.set('status', query.status);
+    if (query?.method && query.method !== 'all') qs.set('method', query.method);
+    if (query?.limit) qs.set('limit', String(query.limit));
+    const q = qs.toString();
+    return this.request(`/api/sales${q ? `?${q}` : ''}`, { method: 'GET' }, (d) =>
+      SaleListResponseSchema.parse(d),
+    );
+  }
+
+  getSale(id: string): Promise<SaleResponse> {
+    return this.request(`/api/sales/${encodeURIComponent(id)}`, { method: 'GET' }, (d) =>
+      SaleResponseSchema.parse(d),
+    );
+  }
+
   createSale(payload: CreateSaleRequest): Promise<SaleResponse> {
     return this.request('/api/sales', { method: 'POST', body: JSON.stringify(payload) }, (d) =>
       SaleResponseSchema.parse(d),

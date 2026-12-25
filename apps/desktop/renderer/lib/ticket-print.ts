@@ -1,6 +1,7 @@
 import {
   formatMoney,
   formatQuantity,
+  formatTaxRateBps,
   type CashSessionSummary,
   type SaleResponse,
   type StoreProfile,
@@ -61,6 +62,7 @@ export function buildSaleTicketHtml(sale: SaleResponse, profile: StoreProfile): 
     ${itemsHtml}
     <div class="sep"></div>
     ${sale.discountCents > 0 ? `<div class="row"><span>Subtotal</span><span>${escapeHtml(formatMoney(sale.subtotalCents))}</span></div><div class="row"><span>Descuento</span><span>${escapeHtml(formatMoney(-sale.discountCents))}</span></div>` : ''}
+    ${sale.taxCents > 0 ? `<div class="row"><span>${escapeHtml(profile.taxName || 'IVA')} ${escapeHtml(formatTaxRateBps(sale.taxRateBps))}${sale.taxIncluded ? ' (incl.)' : ''}</span><span>${escapeHtml(formatMoney(sale.taxCents))}</span></div>` : ''}
     <div class="row b"><span>TOTAL</span><span>${escapeHtml(formatMoney(sale.totalCents))}</span></div>
     <div class="row"><span>Pago (${escapeHtml(sale.payment.method)})</span><span>${escapeHtml(formatMoney(sale.payment.receivedCents))}</span></div>
     ${sale.payment.changeCents > 0 ? `<div class="row"><span>Cambio</span><span>${escapeHtml(formatMoney(sale.payment.changeCents))}</span></div>` : ''}

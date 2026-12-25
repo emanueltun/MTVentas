@@ -22,6 +22,8 @@ interface CobroModalProps {
   items: CartItem[];
   discountCents: number;
   totalCents: number;
+  taxCents?: number;
+  taxLabel?: string | null;
   onSuccess: (sale: SaleResponse, shouldPrint: boolean) => void;
   onClose: () => void;
 }
@@ -32,6 +34,8 @@ export function CobroModal({
   items,
   discountCents,
   totalCents,
+  taxCents = 0,
+  taxLabel = null,
   onSuccess,
   onClose,
 }: CobroModalProps) {
@@ -169,6 +173,11 @@ export function CobroModal({
             <p className="font-display text-display-lg text-on-surface tabular-nums">
               {formatMoney(totalCents)}
             </p>
+            {taxLabel && taxCents > 0 && (
+              <p className="font-label text-label-sm text-on-surface-variant tabular-nums">
+                {taxLabel}: {formatMoney(taxCents)}
+              </p>
+            )}
           </div>
           <Button variant="icon" onClick={onClose} aria-label="Cerrar cobro">
             <X className="w-5 h-5" aria-hidden="true" />

@@ -1,19 +1,21 @@
 import { useState } from 'react';
-import { HardDrive, Network, Printer, Store, Upload, Users } from 'lucide-react';
+import { HardDrive, Network, Percent, Printer, Store, Upload, Users } from 'lucide-react';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { ImportWizard } from './ImportWizard';
 import { StoreAndTicketSettings } from './StoreAndTicketSettings';
+import { TaxSettings } from './TaxSettings';
 import { TerminalsSettings } from './TerminalsSettings';
 import { BackupsSettings } from './BackupsSettings';
 import { UsersSettings } from './UsersSettings';
 
-type SettingsTab = 'importar' | 'tienda' | 'ticket' | 'cajas' | 'respaldos' | 'usuarios';
+type SettingsTab = 'importar' | 'tienda' | 'ticket' | 'impuestos' | 'cajas' | 'respaldos' | 'usuarios';
 
 const TABS: Array<{ id: SettingsTab; label: string; icon: typeof Upload }> = [
   { id: 'importar', label: 'Importar datos', icon: Upload },
   { id: 'tienda', label: 'Tienda', icon: Store },
   { id: 'ticket', label: 'Ticket', icon: Printer },
+  { id: 'impuestos', label: 'Impuestos', icon: Percent },
   { id: 'cajas', label: 'Cajas', icon: Network },
   { id: 'respaldos', label: 'Respaldos', icon: HardDrive },
   { id: 'usuarios', label: 'Usuarios', icon: Users },
@@ -58,6 +60,8 @@ export function SettingsPage() {
         <StoreAndTicketSettings section="tienda" />
       ) : tab === 'ticket' ? (
         <StoreAndTicketSettings section="ticket" />
+      ) : tab === 'impuestos' ? (
+        <TaxSettings />
       ) : tab === 'cajas' ? (
         <TerminalsSettings />
       ) : tab === 'respaldos' ? (

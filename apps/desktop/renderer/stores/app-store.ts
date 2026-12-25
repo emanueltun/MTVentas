@@ -3,6 +3,7 @@ import type { AppMode } from '@mtventas/shared';
 
 export type NavRoute =
   | 'venta'
+  | 'transacciones'
   | 'clientes'
   | 'productos'
   | 'inventario'

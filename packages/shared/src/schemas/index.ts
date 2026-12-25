@@ -251,20 +251,67 @@ export const SaleResponseSchema = z.object({
   id: z.string().uuid(),
   folio: z.string(),
   terminalId: z.string().uuid(),
+  terminalCode: z.string().optional(),
   cashSessionId: z.string().uuid(),
   userId: z.string().uuid(),
+  cashierName: z.string().optional(),
   customerId: z.string().uuid().nullable(),
   customerName: z.string().nullable().optional(),
   status: SaleStatusSchema,
   subtotalCents: z.number().int(),
   discountCents: z.number().int(),
+  taxCents: z.number().int().nonnegative().default(0),
+  taxRateBps: z.number().int().min(0).max(10000).default(0),
+  taxIncluded: z.boolean().default(true),
   totalCents: z.number().int(),
   createdAt: z.string(),
+  cancelledAt: z.string().nullable().optional(),
+  cancelReason: z.string().nullable().optional(),
   items: z.array(SaleItemResponseSchema),
   payment: SalePaymentResponseSchema,
   idempotentReplay: z.boolean().optional(),
 });
 export type SaleResponse = z.infer<typeof SaleResponseSchema>;
+
+export const SaleListQuerySchema = z.object({
+  search: z.string().optional(),
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  status: z.enum(['all', 'completada', 'cancelada', 'devuelta']).optional(),
+  method: z.enum(['all', 'efectivo', 'tarjeta', 'transferencia', 'fiado']).optional(),
+  limit: z.coerce.number().int().min(1).max(300).optional(),
+});
+export type SaleListQuery = z.infer<typeof SaleListQuerySchema>;
+
+export const SaleListItemSchema = z.object({
+  id: z.string().uuid(),
+  folio: z.string(),
+  terminalCode: z.string(),
+  cashierName: z.string(),
+  customerName: z.string().nullable(),
+  status: SaleStatusSchema,
+  paymentMethod: PaymentMethodSchema,
+  itemCount: z.number().int().nonnegative(),
+  subtotalCents: z.number().int(),
+  discountCents: z.number().int(),
+  taxCents: z.number().int().nonnegative(),
+  taxRateBps: z.number().int().nonnegative(),
+  totalCents: z.number().int(),
+  createdAt: z.string(),
+});
+export type SaleListItem = z.infer<typeof SaleListItemSchema>;
+
+export const SaleListResponseSchema = z.object({
+  items: z.array(SaleListItemSchema),
+  summary: z.object({
+    count: z.number().int().nonnegative(),
+    completedCount: z.number().int().nonnegative(),
+    cancelledCount: z.number().int().nonnegative(),
+    totalCents: z.number().int().nonnegative(),
+    taxCents: z.number().int().nonnegative(),
+  }),
+});
+export type SaleListResponse = z.infer<typeof SaleListResponseSchema>;
 
 export const CancelSaleRequestSchema = z.object({
   reason: z.string().trim().min(1, 'El motivo es obligatorio').max(200),
@@ -537,6 +584,10 @@ export const StoreProfileSchema = z.object({
   paperWidth: z.enum(['58', '80']).default('80'),
   autoPrint: z.boolean().default(true),
   openDrawer: z.boolean().default(true),
+  taxEnabled: z.boolean().default(false),
+  taxName: z.string().trim().min(1).max(20).default('IVA'),
+  taxRateBps: z.number().int().min(0).max(10000).default(1600),
+  taxIncluded: z.boolean().default(true),
 });
 export type StoreProfile = z.infer<typeof StoreProfileSchema>;
 

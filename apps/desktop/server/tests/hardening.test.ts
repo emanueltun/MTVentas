@@ -203,6 +203,10 @@ describe('Security & Reliability Hardening', () => {
         paperWidth: '58',
         autoPrint: true,
         openDrawer: false,
+        taxEnabled: false,
+        taxName: 'IVA',
+        taxRateBps: 1600,
+        taxIncluded: true,
       },
     );
     expect(bytes.includes(Buffer.from([0x1b, 0x74, 0x02]))).toBe(true); // ESC t 2

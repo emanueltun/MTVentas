@@ -20,8 +20,10 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   computeLineTotalCents,
+  computeTaxBreakdownCents,
   formatMoney,
   formatQuantity,
+  formatTaxRateBps,
   type CashSession,
   type HeldSale,
   type Product,
@@ -68,6 +70,7 @@ export function SalesPage() {
     quantityMilli: number;
   } | null>(null);
   const [enablingNoStock, setEnablingNoStock] = useState(false);
+  const [lastSaleFull, setLastSaleFull] = useState<SaleResponse | null>(null);
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
 
   const {
@@ -96,6 +99,11 @@ export function SalesPage() {
   const heldQuery = useQuery({
     queryKey: ['held-sales'],
     queryFn: () => getApiClient().listHeldSales(),
+  });
+
+  const profileQuery = useQuery({
+    queryKey: ['store-profile'],
+    queryFn: () => getApiClient().getStoreProfile(),
   });
 
   const showToast = useCallback((kind: 'ok' | 'err', text: string) => {
@@ -335,6 +343,7 @@ export function SalesPage() {
   }
 
   function handleSaleCompleted(sale: SaleResponse, shouldPrint: boolean) {
+    setLastSaleFull(sale);
     recordCompletedSale({
       folio: sale.folio,
       totalCents: sale.totalCents,
@@ -354,6 +363,17 @@ export function SalesPage() {
     );
     focusBarcode();
   }
+
+  const taxProfile = profileQuery.data;
+  const taxBreakdown = computeTaxBreakdownCents(totals.totalCents, {
+    taxEnabled: Boolean(taxProfile?.taxEnabled),
+    taxRateBps: taxProfile?.taxRateBps ?? 0,
+    taxIncluded: taxProfile?.taxIncluded ?? true,
+  });
+  const finalTotalCents = taxBreakdown.totalCents;
+  const taxLabel = taxProfile?.taxEnabled
+    ? `${taxProfile.taxName} ${formatTaxRateBps(taxProfile.taxRateBps)}${taxProfile.taxIncluded ? ' (incl.)' : ''}`
+    : null;
 
   return (
     <div className="h-full flex flex-col gap-gutter-sm overflow-hidden">
@@ -446,7 +466,7 @@ export function SalesPage() {
       </div>
 
       {/* 65 / 35 Split */}
-      <div className="flex-1 grid grid-cols-12 gap-gutter-md min-h-0">
+      <div className="flex-1 grid grid-cols-12 gap-gutter-md min-h-0 overflow-hidden">
         {/* Left: Ticket Tabs + Items Table */}
         <section className="col-span-8 flex flex-col min-h-0">
           <div className="flex items-center gap-gutter-xs shrink-0">
@@ -586,41 +606,49 @@ export function SalesPage() {
         </section>
 
         {/* Right: Checkout Summary Panel */}
-        <aside className="col-span-4 bg-surface-container-lowest border border-outline-variant rounded p-gutter-md flex flex-col justify-between gap-gutter-sm min-h-0">
-          <div className="flex flex-col gap-gutter-sm">
-            <div className="flex items-center justify-between border-b border-outline-variant pb-2">
+        <aside className="col-span-4 bg-surface-container-lowest border border-outline-variant rounded-lg shadow-[0_1px_2px_rgba(15,41,66,0.05)] p-3 flex flex-col justify-between gap-2 min-h-0 overflow-y-auto">
+          <div className="flex flex-col gap-2 shrink-0">
+            <div className="flex items-center justify-between border-b border-outline-variant pb-1.5">
               <span className="font-title text-title-md text-on-surface">Resumen</span>
-              <span className="font-label text-label-md text-on-surface-variant tabular-nums">
+              <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
                 {totals.itemCount} {totals.itemCount === 1 ? 'artículo' : 'artículos'}
               </span>
             </div>
 
-            <div className="flex flex-col gap-1 tabular-nums">
+            <div className="flex flex-col gap-0.5 tabular-nums text-label-md">
               <div className="flex justify-between">
-                <span className="font-body text-body-md text-on-surface-variant">Subtotal</span>
-                <span className="font-body text-body-lg text-on-surface">
+                <span className="text-on-surface-variant">Subtotal</span>
+                <span className="font-medium text-on-surface">
                   {formatMoney(totals.subtotalCents)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="font-body text-body-md text-on-surface-variant">Descuento</span>
-                <span className="font-body text-body-md text-on-surface-variant">
+                <span className="text-on-surface-variant">Descuento</span>
+                <span className="text-on-surface-variant">
                   {formatMoney(totals.discountCents)}
                 </span>
               </div>
+              {taxLabel && taxBreakdown.taxCents > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-on-surface-variant">{taxLabel}</span>
+                  <span className="text-on-surface-variant">
+                    {formatMoney(taxBreakdown.taxCents)}
+                  </span>
+                </div>
+              )}
             </div>
 
-            <div className="bg-surface-container-low border border-outline-variant rounded p-gutter-md flex flex-col">
-              <span className="font-label text-label-sm text-on-surface-variant">
+            <div className="bg-surface-container-low border border-outline-variant rounded px-3 py-2 flex flex-col">
+              <span className="font-label text-[12px] text-on-surface-variant">
                 TOTAL A PAGAR
               </span>
-              <span className="font-display text-display-lg text-on-surface tabular-nums leading-tight">
-                {formatMoney(totals.totalCents)}
+              <span className="font-display text-[34px] xl:text-display-lg text-on-surface tabular-nums leading-tight">
+                {formatMoney(finalTotalCents)}
               </span>
             </div>
           </div>
 
-          <div className="flex flex-col gap-gutter-xs">
+          <div className="flex flex-col gap-1.5 shrink-0">
             <Button
               variant="primary"
               disabled={items.length === 0}
@@ -628,64 +656,75 @@ export function SalesPage() {
                 ensurePendingSaleId();
                 setActiveModal('cobro');
               }}
-              className="w-full min-h-[54px] text-headline-md"
+              className="w-full min-h-[48px] py-2 text-title-md xl:text-headline-md"
             >
-              <Banknote className="w-6 h-6" aria-hidden="true" />
+              <Banknote className="w-5 h-5" aria-hidden="true" />
               COBRAR (F12)
             </Button>
 
-            <div className="grid grid-cols-2 gap-gutter-xs">
+            <div className="grid grid-cols-2 gap-1.5">
               <Button
                 variant="secondary"
-                className="min-h-[40px] py-1.5 text-label-sm"
+                className="min-h-[36px] py-1 px-2 text-label-sm whitespace-nowrap"
                 onClick={() => setActiveModal('held')}
               >
-                <RefreshCw className="w-4 h-4 text-primary" aria-hidden="true" />
+                <RefreshCw className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
                 F5 Pendientes
               </Button>
               <Button
                 variant="secondary"
                 disabled={items.length === 0 || holdMut.isPending}
-                className="min-h-[40px] py-1.5 text-label-sm"
+                className="min-h-[36px] py-1 px-2 text-label-sm whitespace-nowrap"
                 onClick={() => holdMut.mutate()}
               >
-                <Clock className="w-4 h-4 text-warning" aria-hidden="true" />
+                <Clock className="w-3.5 h-3.5 text-warning shrink-0" aria-hidden="true" />
                 F6 Esperar
               </Button>
               <Button
                 variant="secondary"
                 disabled={items.length === 0}
-                className="min-h-[40px] py-1.5 text-label-sm col-span-2"
+                className="min-h-[36px] py-1 px-2 text-label-sm whitespace-nowrap"
                 onClick={() => setActiveModal('discount')}
               >
-                <Percent className="w-4 h-4" aria-hidden="true" />
-                Descuento (F4)
+                <Percent className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                F4 Descuento
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={items.length === 0}
+                onClick={() => setActiveModal('cancel')}
+                className="min-h-[36px] py-1 px-2 text-label-sm whitespace-nowrap"
+              >
+                <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                Esc Cancelar
               </Button>
             </div>
 
-            <Button
-              variant="destructive"
-              disabled={items.length === 0}
-              onClick={() => setActiveModal('cancel')}
-              className="min-h-[40px] py-1.5"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-              Cancelar venta (Esc)
-            </Button>
-
-            <div className="border-t border-outline-variant pt-2 flex flex-col gap-gutter-xs">
+            <div className="border-t border-outline-variant pt-1.5 flex flex-col gap-1.5">
               <Button
                 variant="secondary"
                 disabled={!lastSale}
-                onClick={() =>
-                  lastSale && showToast('ok', `Ticket ${lastSale.folio} enviado a impresora`)
-                }
-                className="min-h-[38px] py-1 text-label-sm bg-surface-container-low"
+                onClick={() => {
+                  if (!lastSale) return;
+                  if (lastSaleFull) {
+                    const prof = profileQuery.data;
+                    if (prof) {
+                      void printReceiptHtmlNonBlocking(buildSaleTicketHtml(lastSaleFull, prof));
+                    } else {
+                      void getApiClient()
+                        .getStoreProfile()
+                        .then((p) => printReceiptHtmlNonBlocking(buildSaleTicketHtml(lastSaleFull, p)))
+                        .catch(() => undefined);
+                    }
+                  }
+                  showToast('ok', `Ticket ${lastSale.folio} enviado a impresora`);
+                }}
+                className="min-h-[34px] py-1 text-label-sm bg-surface-container-low"
               >
                 <Printer className="w-4 h-4" aria-hidden="true" />
                 Reimprimir último ticket
               </Button>
-              <div className="bg-surface-container-low border border-outline-variant rounded-sm px-2 py-1.5 grid grid-cols-3 text-center tabular-nums">
+              <div className="bg-surface-container-low border border-outline-variant rounded-sm px-2 py-1 grid grid-cols-3 text-center tabular-nums">
                 <div className="flex flex-col">
                   <span className="font-label text-[12px] text-on-surface-variant">Total</span>
                   <span className="font-label text-label-sm text-on-surface">
@@ -794,7 +833,9 @@ export function SalesPage() {
           cashSessionId={currentSession.id}
           items={items}
           discountCents={totals.discountCents}
-          totalCents={totals.totalCents}
+          totalCents={finalTotalCents}
+          taxCents={taxBreakdown.taxCents}
+          taxLabel={taxLabel}
           onSuccess={handleSaleCompleted}
           onClose={() => {
             setActiveModal(null);

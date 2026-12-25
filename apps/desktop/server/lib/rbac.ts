@@ -26,7 +26,9 @@ const CASHIER_ALLOWLIST: AllowRule[] = [
   { method: 'POST', path: '/api/held-sales' },
   { method: 'DELETE', path: /^\/api\/held-sales\/[^/]+$/ },
 
-  // Sales creation (sale cancellation is admin-only)
+  // Sales listing/detail (own tickets enforced in handler) & creation (cancel is admin-only)
+  { method: 'GET', path: '/api/sales' },
+  { method: 'GET', path: /^\/api\/sales\/[^/]+$/ },
   { method: 'POST', path: '/api/sales' },
 
   // Cash sessions & drawer movements (history is admin-only)

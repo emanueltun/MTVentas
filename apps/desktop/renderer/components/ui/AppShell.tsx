@@ -7,6 +7,7 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
+  ReceiptText,
   Settings,
   ShoppingCart,
   User,
@@ -27,6 +28,7 @@ const NAV_ITEMS: Array<{
   adminOnly?: boolean;
 }> = [
   { id: 'venta', label: 'Venta', icon: ShoppingCart },
+  { id: 'transacciones', label: 'Transacciones', icon: ReceiptText },
   { id: 'clientes', label: 'Clientes', icon: Users },
   { id: 'productos', label: 'Productos', icon: Package, adminOnly: true },
   { id: 'inventario', label: 'Inventario', icon: Warehouse, adminOnly: true },

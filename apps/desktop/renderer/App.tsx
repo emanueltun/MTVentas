@@ -17,6 +17,7 @@ import { PinLoginModal } from './features/auth/PinLoginModal';
 import { PinLoginScreen } from './features/auth/PinLoginScreen';
 import { SetupWizard } from './features/setup/SetupWizard';
 import { SalesPage } from './features/sales/SalesPage';
+import { TransactionsPage } from './features/transactions/TransactionsPage';
 import { CustomersPage } from './features/customers/CustomersPage';
 import { ProductsPage } from './features/products/ProductsPage';
 import { InventoryPage } from './features/inventory/InventoryPage';
@@ -26,6 +27,7 @@ import { SettingsPage } from './features/settings/SettingsPage';
 
 const ROUTE_TITLES = {
   venta: 'Venta',
+  transacciones: 'Transacciones',
   clientes: 'Clientes y Crédito',
   productos: 'Productos',
   inventario: 'Inventario',
@@ -254,6 +256,8 @@ export function App() {
         </div>
       ) : activeRoute === 'venta' ? (
         <SalesPage />
+      ) : activeRoute === 'transacciones' ? (
+        <TransactionsPage />
       ) : activeRoute === 'clientes' ? (
         <CustomersPage />
       ) : activeRoute === 'inventario' ? (

@@ -6,7 +6,9 @@ import { z } from 'zod';
 import {
   CancelSaleRequestSchema,
   CreateSaleRequestSchema,
+  SaleListQuerySchema,
   computeLineTotalCents,
+  computeTaxBreakdownCents,
   type PaymentMethod,
   type ProductUnit,
   type SaleResponse,
@@ -14,20 +16,28 @@ import {
 } from '@mtventas/shared';
 import { resolveActiveActor } from '../../lib/actor.js';
 import { verifyPin } from '../../lib/crypto.js';
+import { getStoreProfile } from '../settings/routes.js';
 
 interface SaleRow {
   id: string;
   folio: string;
   terminal_id: string;
+  terminal_code: string;
   cash_session_id: string;
   user_id: string;
+  cashier_name: string;
   customer_id: string | null;
   customer_name: string | null;
   status: SaleStatus;
   subtotal_cents: number;
   discount_cents: number;
+  tax_cents: number;
+  tax_rate_bps: number;
+  tax_included: number;
   total_cents: number;
   created_at: string;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
 }
 
 interface SaleItemRow {
@@ -55,10 +65,14 @@ interface PaymentRow {
 function loadSaleResponse(db: Database.Database, saleId: string, idempotentReplay = false): SaleResponse {
   const sale = db
     .prepare(
-      `SELECT s.id, s.folio, s.terminal_id, s.cash_session_id, s.user_id,
+      `SELECT s.id, s.folio, s.terminal_id, t.code AS terminal_code,
+              s.cash_session_id, s.user_id, u.name AS cashier_name,
               s.customer_id, c.name AS customer_name, s.status,
-              s.subtotal_cents, s.discount_cents, s.total_cents, s.created_at
+              s.subtotal_cents, s.discount_cents, s.tax_cents, s.tax_rate_bps, s.tax_included,
+              s.total_cents, s.created_at, s.cancelled_at, s.cancel_reason
        FROM sales s
+       JOIN terminals t ON t.id = s.terminal_id
+       JOIN users u ON u.id = s.user_id
        LEFT JOIN customers c ON c.id = s.customer_id
        WHERE s.id = ?`,
     )
@@ -75,15 +89,22 @@ function loadSaleResponse(db: Database.Database, saleId: string, idempotentRepla
     id: sale.id,
     folio: sale.folio,
     terminalId: sale.terminal_id,
+    terminalCode: sale.terminal_code,
     cashSessionId: sale.cash_session_id,
     userId: sale.user_id,
+    cashierName: sale.cashier_name,
     customerId: sale.customer_id,
     customerName: sale.customer_name ?? null,
     status: sale.status,
     subtotalCents: sale.subtotal_cents,
     discountCents: sale.discount_cents,
+    taxCents: sale.tax_cents ?? 0,
+    taxRateBps: sale.tax_rate_bps ?? 0,
+    taxIncluded: (sale.tax_included ?? 1) === 1,
     totalCents: sale.total_cents,
     createdAt: sale.created_at,
+    cancelledAt: sale.cancelled_at,
+    cancelReason: sale.cancel_reason,
     items: items.map((it) => ({
       id: it.id,
       productId: it.product_id,
@@ -135,6 +156,145 @@ function verifyAdminPin(db: Database.Database, pin: string): string | null {
 export function registerSaleRoutes(app: FastifyInstance, db: Database.Database): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
 
+  typed.get(
+    '/api/sales',
+    { schema: { querystring: SaleListQuerySchema } },
+    async (req) => {
+      const q = req.query;
+      const conditions: string[] = [];
+      const params: unknown[] = [];
+
+      // Cashiers can only browse their own tickets
+      if (req.userRole === 'cajero' && req.userId) {
+        conditions.push('s.user_id = ?');
+        params.push(req.userId);
+      }
+
+      if (q.search && q.search.trim()) {
+        const like = `%${q.search.trim()}%`;
+        conditions.push('(s.folio LIKE ? OR COALESCE(c.name, \'\') LIKE ? OR u.name LIKE ?)');
+        params.push(like, like, like);
+      }
+      if (q.from) {
+        conditions.push('substr(s.created_at, 1, 10) >= ?');
+        params.push(q.from);
+      }
+      if (q.to) {
+        conditions.push('substr(s.created_at, 1, 10) <= ?');
+        params.push(q.to);
+      }
+      if (q.status && q.status !== 'all') {
+        conditions.push('s.status = ?');
+        params.push(q.status);
+      }
+      if (q.method && q.method !== 'all') {
+        conditions.push('p.method = ?');
+        params.push(q.method);
+      }
+
+      const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+      const limit = q.limit ?? 150;
+
+      const rows = db
+        .prepare(
+          `SELECT s.id, s.folio, t.code AS terminal_code, u.name AS cashier_name,
+                  c.name AS customer_name, s.status, p.method AS payment_method,
+                  (SELECT COUNT(*) FROM sale_items si WHERE si.sale_id = s.id) AS item_count,
+                  s.subtotal_cents, s.discount_cents, s.tax_cents, s.tax_rate_bps,
+                  s.total_cents, s.created_at
+           FROM sales s
+           JOIN terminals t ON t.id = s.terminal_id
+           JOIN users u ON u.id = s.user_id
+           LEFT JOIN customers c ON c.id = s.customer_id
+           JOIN payments p ON p.sale_id = s.id
+           ${where}
+           ORDER BY s.created_at DESC
+           LIMIT ?`,
+        )
+        .all(...params, limit) as Array<{
+        id: string;
+        folio: string;
+        terminal_code: string;
+        cashier_name: string;
+        customer_name: string | null;
+        status: SaleStatus;
+        payment_method: PaymentMethod;
+        item_count: number;
+        subtotal_cents: number;
+        discount_cents: number;
+        tax_cents: number;
+        tax_rate_bps: number;
+        total_cents: number;
+        created_at: string;
+      }>;
+
+      const items = rows.map((r) => ({
+        id: r.id,
+        folio: r.folio,
+        terminalCode: r.terminal_code,
+        cashierName: r.cashier_name,
+        customerName: r.customer_name,
+        status: r.status,
+        paymentMethod: r.payment_method,
+        itemCount: Number(r.item_count),
+        subtotalCents: r.subtotal_cents,
+        discountCents: r.discount_cents,
+        taxCents: r.tax_cents ?? 0,
+        taxRateBps: r.tax_rate_bps ?? 0,
+        totalCents: r.total_cents,
+        createdAt: r.created_at,
+      }));
+
+      let completedCount = 0;
+      let cancelledCount = 0;
+      let totalCents = 0;
+      let taxCents = 0;
+      for (const item of items) {
+        if (item.status === 'completada') {
+          completedCount += 1;
+          totalCents += item.totalCents;
+          taxCents += item.taxCents;
+        } else {
+          cancelledCount += 1;
+        }
+      }
+
+      return {
+        items,
+        summary: {
+          count: items.length,
+          completedCount,
+          cancelledCount,
+          totalCents,
+          taxCents,
+        },
+      };
+    },
+  );
+
+  typed.get(
+    '/api/sales/:id',
+    { schema: { params: z.object({ id: z.string().uuid() }) } },
+    async (req, reply) => {
+      const exists = db
+        .prepare('SELECT id, user_id FROM sales WHERE id = ?')
+        .get(req.params.id) as { id: string; user_id: string } | undefined;
+      if (!exists) {
+        return reply.status(404).send({
+          error: 'SALE_NOT_FOUND',
+          message: 'Ticket no encontrado',
+        });
+      }
+      if (req.userRole === 'cajero' && req.userId && exists.user_id !== req.userId) {
+        return reply.status(403).send({
+          error: 'FORBIDDEN',
+          message: 'Solo puedes consultar tus propios tickets',
+        });
+      }
+      return loadSaleResponse(db, exists.id);
+    },
+  );
+
   typed.post(
     '/api/sales',
     { schema: { body: CreateSaleRequestSchema } },
@@ -160,7 +320,16 @@ export function registerSaleRoutes(app: FastifyInstance, db: Database.Database):
         subtotalCents += lineNet;
         return { ...item, lineTotalCents: lineNet };
       });
-      const totalCents = Math.max(0, subtotalCents - body.discountCents);
+      const netSubtotalCents = Math.max(0, subtotalCents - body.discountCents);
+      const profile = getStoreProfile(db);
+      const tax = computeTaxBreakdownCents(netSubtotalCents, {
+        taxEnabled: profile.taxEnabled,
+        taxRateBps: profile.taxRateBps,
+        taxIncluded: profile.taxIncluded,
+      });
+      const taxRateBps = profile.taxEnabled ? profile.taxRateBps : 0;
+      const taxIncluded = profile.taxIncluded ? 1 : 0;
+      const totalCents = tax.totalCents;
 
       if (body.payment.method === 'efectivo' && body.payment.receivedCents < totalCents) {
         return reply.status(400).send({
@@ -248,8 +417,9 @@ export function registerSaleRoutes(app: FastifyInstance, db: Database.Database):
         db.prepare(
           `INSERT INTO sales (
              id, folio, terminal_id, cash_session_id, user_id, customer_id,
-             status, subtotal_cents, discount_cents, total_cents, created_at
-           ) VALUES (?, ?, ?, ?, ?, ?, 'completada', ?, ?, ?, ?)`,
+             status, subtotal_cents, discount_cents, tax_cents, tax_rate_bps, tax_included,
+             total_cents, created_at
+           ) VALUES (?, ?, ?, ?, ?, ?, 'completada', ?, ?, ?, ?, ?, ?, ?)`,
         ).run(
           body.id,
           folio,
@@ -259,6 +429,9 @@ export function registerSaleRoutes(app: FastifyInstance, db: Database.Database):
           body.customerId ?? null,
           subtotalCents,
           body.discountCents,
+          tax.taxCents,
+          taxRateBps,
+          taxIncluded,
           totalCents,
           now,
         );

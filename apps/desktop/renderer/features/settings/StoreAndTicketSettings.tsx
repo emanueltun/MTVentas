@@ -26,6 +26,10 @@ export function StoreAndTicketSettings({ section = 'tienda' }: { section?: 'tien
     paperWidth: '80',
     autoPrint: true,
     openDrawer: true,
+    taxEnabled: false,
+    taxName: 'IVA',
+    taxRateBps: 1600,
+    taxIncluded: true,
   });
 
   useEffect(() => {

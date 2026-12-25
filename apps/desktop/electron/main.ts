@@ -216,7 +216,7 @@ function createWindow(): void {
     minWidth: 1024,
     minHeight: 680,
     title: 'MTVentas — Punto de Venta',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#F4F7FA',
     ...(iconPath ? { icon: iconPath } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

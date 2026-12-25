@@ -106,3 +106,47 @@ export function computeQuantityMilliFromAmount(amountCents: number, unitPriceCen
   if (amountCents < 0) return 0;
   return Math.floor((amountCents * 1000 + Math.floor(unitPriceCents / 2)) / unitPriceCents);
 }
+
+export interface TaxBreakdown {
+  baseSubtotalCents: number;
+  taxCents: number;
+  totalCents: number;
+}
+
+/**
+ * Computes tax breakdown strictly with integer math using basis points (1600 = 16.00%).
+ * Guarantees baseSubtotalCents + taxCents === totalCents with zero rounding drift.
+ */
+export function computeTaxBreakdownCents(
+  netSubtotalCents: number,
+  config: { taxEnabled: boolean; taxRateBps: number; taxIncluded: boolean },
+): TaxBreakdown {
+  assertSafeCents(netSubtotalCents);
+  const safeNet = Math.max(0, netSubtotalCents);
+  if (!config.taxEnabled || config.taxRateBps <= 0) {
+    return { baseSubtotalCents: safeNet, taxCents: 0, totalCents: safeNet };
+  }
+  const bps = Math.min(10000, Math.max(0, Math.round(config.taxRateBps)));
+  if (config.taxIncluded) {
+    const baseSubtotalCents = Math.round((safeNet * 10000) / (10000 + bps));
+    return {
+      baseSubtotalCents,
+      taxCents: safeNet - baseSubtotalCents,
+      totalCents: safeNet,
+    };
+  }
+  const taxCents = Math.round((safeNet * bps) / 10000);
+  return {
+    baseSubtotalCents: safeNet,
+    taxCents,
+    totalCents: safeNet + taxCents,
+  };
+}
+
+/**
+ * Formats integer basis points (e.g. 1600 -> "16%", 850 -> "8.5%").
+ */
+export function formatTaxRateBps(bps: number): string {
+  const pct = bps / 100;
+  return Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(2).replace(/0+$/, '')}%`;
+}
